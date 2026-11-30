@@ -4,7 +4,7 @@ const risks = [
   'creative_difficulty', 'viewpoint_change', 'relationship_turn', 'foreshadow_payoff',
   'timeline_jump', 'volume_end', 'cross_chapter_replan', 'unresolved_conflict', 'sample_review',
 ];
-const deep = ['volume_end', 'cross_chapter_replan', 'unresolved_conflict'];
+const deep = ['cross_chapter_replan', 'unresolved_conflict'];
 const sceneDesign = ['viewpoint_change', 'relationship_turn', 'foreshadow_payoff', 'timeline_jump', 'cross_chapter_replan'];
 
 export const chapterPlanSchema = {
@@ -44,7 +44,7 @@ export function planChapter(vault, input = {}) {
   const needsSceneDesign = sceneDesign.some((flag) => detected.includes(flag));
   const needsCreativeSupport = detected.includes('creative_difficulty');
   const mode = deep.some((flag) => detected.includes(flag)) ? 'DEEP'
-    : needsSceneDesign || needsCreativeSupport ? 'STANDARD' : 'FAST';
+    : needsSceneDesign || needsCreativeSupport || detected.includes('volume_end') ? 'STANDARD' : 'FAST';
   const beforeDraft = [
     ...(mode === 'DEEP' ? ['novelos-pro-arbiter'] : []),
     ...(needsCreativeSupport ? ['novelos-pro-opus'] : []),
@@ -58,7 +58,10 @@ export function planChapter(vault, input = {}) {
   return {
     decision: 'READY_FOR_HANDOFF', mode, bookId, chapter, parentVersion, risks: detected, requiresReading,
     ...(sceneMode && { sceneMode, requiresCastActions: sceneMode === 'ENSEMBLE' }),
-    dispatch: { director: 'novelos-pro-director', beforeDraft, writer: 'novelos-pro-gemini', afterDraft },
+    dispatch: {
+      director: 'novelos-pro-director', beforeDraft, writer: 'novelos-pro-gemini', afterDraft,
+      onStateChange: 'novelos-pro-curator',
+    },
     context,
   };
 }

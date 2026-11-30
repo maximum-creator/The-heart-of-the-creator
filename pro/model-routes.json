@@ -1,22 +1,22 @@
 {
   "schema": 1,
   "edition": "NovelOS Pro",
-  "version": "1.14.0",
+  "version": "1.15.0",
   "roles": {
     "novelos-pro-director": {
       "name": "总导演",
       "model": {
         "modelId": "feelfish",
-        "modelName": "feelfish/gpt-6.2-sol",
+        "modelName": "feelfish/claude-sonnet-5-5",
         "enableThinkingMode": true,
-        "reasoningEffort": "medium"
+        "reasoningEffort": "low"
       },
-      "goal": "处理章务与委派；卷级重排和重大冲突用 high。",
+      "goal": "沿用已批准卷卡处理常规章务；关键章判断人物选择与阅读承诺，对照本机调度单分派。",
       "cap": 4096,
       "effortByMode": {
-        "FAST": "medium",
+        "FAST": "low",
         "STANDARD": "medium",
-        "DEEP": "high"
+        "DEEP": "medium"
       }
     },
     "novelos-pro-dramaturg": {
@@ -78,16 +78,16 @@
       "name": "连续性审计员",
       "model": {
         "modelId": "feelfish",
-        "modelName": "feelfish/gpt-6.2-sol",
+        "modelName": "feelfish/claude-sonnet-5-5",
         "enableThinkingMode": true,
-        "reasoningEffort": "medium"
+        "reasoningEffort": "low"
       },
-      "goal": "检查批准快照、当前稿与变更证据。日常和关键章用 medium，卷级硬冲突升 high。",
+      "goal": "检查作者批准的事实、当前稿及证据；普通章只核对相关事实、人物知识与因果。",
       "cap": 4096,
       "effortByMode": {
-        "FAST": "medium",
+        "FAST": "low",
         "STANDARD": "medium",
-        "DEEP": "high"
+        "DEEP": "medium"
       }
     },
     "novelos-pro-curator": {
@@ -98,18 +98,18 @@
         "enableThinkingMode": true,
         "reasoningEffort": "low"
       },
-      "goal": "对当前成品提议需审计的状态差量；保存和批准走本地流程。",
-      "cap": 3072
+      "goal": "只在终稿有待登记的持久变化时，从相关终稿片段提取带原句的候选差量；交连续性审计。",
+      "cap": 2048
     },
     "novelos-pro-arbiter": {
       "name": "卷级复核员",
       "model": {
         "modelId": "feelfish",
-        "modelName": "feelfish/gpt-6.2-astra",
+        "modelName": "feelfish/claude-sonnet-5-5",
         "enableThinkingMode": true,
         "reasoningEffort": "high"
       },
-      "goal": "只在卷末、跨章重排或未解的跨章硬冲突时做独立复核；逐条给出证据及受影响章节。",
+      "goal": "仅复核跨章重排或未解决的跨章硬冲突；用独立会话列证据、受影响章和裁决选项。",
       "cap": 6144
     }
   }

@@ -93,8 +93,9 @@ function schedule(risks) {
     ],
     afterDraft: [
       ...(needsSceneDesign || needsCreativeSupport || risks.includes('sample_review') ? ['novelos-pro-reader'] : []),
-      'novelos-pro-continuity', 'novelos-pro-curator',
+      'novelos-pro-continuity',
     ],
+    onStateChange: 'novelos-pro-curator',
     localEdit: 'novelos-pro-editor', approval: 'AUTHOR',
   };
 }

@@ -2,9 +2,9 @@
 
 ## 分项核对运行参数
 
-路由目标见 `model-routes.json`。Sol 调度常规章使用 medium，卷级重排用 high；连续性审计在 FAST 和 STANDARD 用 medium，有卷级硬冲突才升 high。Sonnet 负责常规审读；已有同一基准的 MCP 回执可直接复用。Carbon 与 Opus 从 medium 起步，Astra 卷级复核用 high。省略温度、top_p 和 top_k。FeelFish 推荐档与建议预算以实际调用回执确认。
+路由目标见 `model-routes.json`。Sonnet 导演与连续性审计默认 low，关键章目标 medium；卷级复核是独立的 Sonnet 岗位，目标 high。Carbon 与按需使用的 Opus 从 medium 起步。Hydrogen 用 low 从指定终稿片段提取持久变化；已有同一基准的 MCP 回执可直接复用。导入文件省略采样参数。FeelFish 推荐档与建议预算以实际调用回执确认。
 
-用同一次调用的脱敏请求与响应填 `runtime-observation.example.json`。记录实际请求模型、实际返回模型、服务商与请求 ID、档位、发出的最大输出 Token、输入、思考及可见 Token、结束原因、耗时和费用。思考与可见 Token 依据计费详情拆分，不能从字数或一个 completion 合计反推。无明确字段留空。场景架构、盲读和局部编辑三条 Sonnet 路由分别核验。Sol 总导演额外核对实际工具调用与子会话分派。回执不要含正文、提示、密钥或原始头部。
+用同一次调用的脱敏请求与响应填 `runtime-observation.example.json`。记录实际请求模型、实际返回模型、服务商与请求 ID、档位、发出的最大输出 Token、输入、思考及可见 Token、结束原因、耗时和费用。思考与可见 Token 依据计费详情拆分，不能从字数或一个 completion 合计反推。无明确字段留空。Sonnet 按岗位分别核验；总导演额外核对子会话分派。按 FeelFish 状态栏日志核对积分，把章务、写稿、审读与返工的已发生费用归入同一章。回执不要含正文、提示、密钥或原始头部。
 
 ```powershell
 node NovelOS/tools/pro/runtime-audit.mjs model-routes.json novelos-pro-dramaturg FAST runtime-observation.example.json
@@ -57,6 +57,6 @@ node NovelOS/tools/pro/canon.mjs context <vault> example-book "knowledge:伙计.
 
 ## 跨章离线核对
 
-选已有卷纲里一处埋线和一处后续兑现。从卷纲提取风险与所需事实键，调用 `novelos_pro_plan_chapter`。核对是否分给 Sol 常规审计、是否需要 Sonnet 架构，以及是否触发 Astra 卷级复核。再换旧版次或未入库的事实键验证阻塞路径。私有大纲和草稿留在本地核对。
+选已有卷纲里一处埋线和一处后续兑现。从卷纲提取风险与所需事实键，调用 `novelos_pro_plan_chapter`。核对普通卷末仍有独立读感和连续性审计，跨章重排或未决硬冲突才触发卷级复核。再换旧版次或未入库的事实键验证阻塞路径。私有大纲和草稿留在本地核对。
 
 此流程可用已有的批准快照或测试用快照复现，验收阶段无需生成正文。正式连载按一条完整卷线及下卷衔接评价人物声线、设定错误、伏笔兑现和作者改稿时间。

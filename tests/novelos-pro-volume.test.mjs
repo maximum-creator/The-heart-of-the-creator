@@ -73,7 +73,11 @@ test('an offline 24-chapter volume preserves the seed, detects payoff, tracks re
   assert.equal(plan([key]).context.suggestedEvidence.length, 0);
   assert.equal(plan([key]).mode, 'STANDARD');
   const finale = plan([key], ['volume_end']);
-  assert.equal(finale.dispatch.beforeDraft[0], 'novelos-pro-arbiter');
+  assert.equal(finale.mode, 'STANDARD');
+  assert.ok(finale.requiresReading);
+  assert.deepEqual(finale.dispatch.beforeDraft, ['novelos-pro-dramaturg']);
+  const conflictedFinale = plan([key], ['volume_end', 'unresolved_conflict']);
+  assert.equal(conflictedFinale.dispatch.beforeDraft[0], 'novelos-pro-arbiter');
   approve(prepare(24, payoff, [{ key, before: '等月底交还钥匙', after: '已经当众归还钥匙', quote: payoff,
     thread: { ...thread, status: 'resolved' } }], [key]));
   const next = plan([key], [], [thread.id]);

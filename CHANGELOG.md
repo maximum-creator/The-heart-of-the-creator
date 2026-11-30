@@ -1,5 +1,10 @@
 # 更新记录
 
+## NovelOS Pro 1.15.0
+
+- Sonnet 5.5 接任总导演、连续性审计和卷级复核。Carbon 执笔，Opus 5.5 只为明确的创作难点提供选项。
+- 普通卷末走独立盲读和连续性审计，跨章重排或未解决的跨章硬冲突才加卷级复核。Hydrogen 按需从终稿片段提取持久变化。
+
 ## NovelOS Pro 1.14.0
 
 - FeelFish Cloud 的 Sonnet 5.5 负责架构、独立盲读和锁段局修，Gemini 4 Hydrogen 负责状态提案。

@@ -60,9 +60,9 @@ test('Pro package has exact routing, embedded writer rules and a runnable MCP ov
   assert.equal(solution.agents.length, 9);
   assert.deepEqual(active.agentModels['novelos-pro-opus'], manifest.roles['novelos-pro-opus'].model);
   for (const [role, expected] of Object.entries({
-    director: 'feelfish/gpt-6.2-sol',
-    continuity: 'feelfish/gpt-6.2-sol',
-    arbiter: 'feelfish/gpt-6.2-astra',
+    director: 'feelfish/claude-sonnet-5-5',
+    continuity: 'feelfish/claude-sonnet-5-5',
+    arbiter: 'feelfish/claude-sonnet-5-5',
     opus: 'feelfish/claude-opus-5-5',
     gemini: 'feelfish/gemini-4-carbon',
     dramaturg: 'feelfish/claude-sonnet-5-5',
@@ -75,6 +75,12 @@ test('Pro package has exact routing, embedded writer rules and a runnable MCP ov
     assert.equal(active.agentModels[id].modelId, 'feelfish');
     assert.deepEqual(solution.agents.find((agent) => agent.id === id).recommendedModel, active.agentModels[id]);
   }
+  for (const role of ['director', 'continuity']) {
+    const route = manifest.roles['novelos-pro-' + role];
+    assert.equal(active.agentModels['novelos-pro-' + role].reasoningEffort, 'low');
+    assert.deepEqual(route.effortByMode, { FAST: 'low', STANDARD: 'medium', DEEP: 'medium' });
+  }
+  assert.equal(active.agentModels['novelos-pro-arbiter'].reasoningEffort, 'high');
   assert.match(read('templates/longform-handoff.md'), /唯一|两章离线应验例/);
   assert.match(read('.feelfish/agents/novelos-pro-continuity.md'), /pro-continuity/);
   assert.match(read('.feelfish/agents/novelos-pro-curator.md'), /pro-canon/);
@@ -121,15 +127,16 @@ test('Pro package has exact routing, embedded writer rules and a runnable MCP ov
   assert.equal(run.status, 0, run.stderr);
   const [invalid, init, list, resp, bad, routed, impact, prepared, work, positioning] = run.stdout.trim().split('\n').map(JSON.parse);
   assert.equal(invalid.error.code, -32600);
-  assert.equal(init.result.serverInfo.version, '1.14.0');
+  assert.equal(init.result.serverInfo.version, manifest.version);
   assert.equal(list.result.tools.length, 11);
   assert.ok([...bindings.values()].every(({ tools }) => tools.every((tool) => !tool.startsWith('novelos_pro_'))));
   assert.ok(list.result.tools.some((tool) => tool.name === 'novelos_pro_review_impact'));
   assert.equal(JSON.parse(resp.result.content[0].text).decision, 'PACKET_READY');
   assert.equal(bad.result.isError, true);
   const plan = JSON.parse(routed.result.content[0].text);
-  assert.equal(plan.mode, 'DEEP');
-  assert.equal(plan.dispatch.beforeDraft[0], 'novelos-pro-arbiter');
+  assert.equal(plan.mode, 'STANDARD');
+  assert.deepEqual(plan.dispatch.beforeDraft, []);
+  assert.equal(plan.requiresReading, true);
   assert.equal(plan.dispatch.writer, 'novelos-pro-gemini');
   assert.equal(JSON.parse(impact.result.content[0].text).decision, 'STALE_BASELINE');
   assert.equal(JSON.parse(prepared.result.content[0].text).decision, 'READY_TO_WRITE');

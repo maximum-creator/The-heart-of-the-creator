@@ -83,7 +83,7 @@ async function serve() {
     const { id, method, params } = request;
     if (method === 'initialize') {
       send({ id, result: { protocolVersion: ['2024-11-05', '2025-03-26', '2025-06-18', '2025-11-25'].includes(params?.protocolVersion) ? params.protocolVersion : '2024-11-05',
-        serverInfo: { name: 'novelos-pro', version: '1.14.0' }, capabilities: { tools: {} } } });
+        serverInfo: { name: 'novelos-pro', version: '1.15.0' }, capabilities: { tools: {} } } });
     } else if (method === 'ping') send({ id, result: {} });
     else if (method === 'tools/list') send({ id, result: { tools: listTools() } });
     else if (method === 'tools/call') {

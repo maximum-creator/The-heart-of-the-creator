@@ -53,8 +53,9 @@ test('offline or host-only reports never prove upstream delivery; drift and trun
   assert.deepEqual(auditRuntime({ routes, role, observed: { ...upstream, actualModel: 'fallback', effort: 'low', sentSamplingParameters: ['temperature'], maxOutputTokens: 2048 } }).mismatches,
     ['actualModel', 'effort', 'maxOutputTokens', 'sentSamplingParameters']);
   assert.equal(auditRuntime({ routes, role, observed: { ...upstream, finishReason: 'length' } }).truncated, true);
-  assert.equal(auditRuntime({ routes, role: 'novelos-pro-director', mode: 'FAST', observed: {} }).expected.effort, 'medium');
-  assert.equal(auditRuntime({ routes, role: 'novelos-pro-director', mode: 'DEEP', observed: {} }).expected.effort, 'high');
+  assert.equal(auditRuntime({ routes, role: 'novelos-pro-director', mode: 'FAST', observed: {} }).expected.effort, 'low');
+  assert.equal(auditRuntime({ routes, role: 'novelos-pro-director', mode: 'DEEP', observed: {} }).expected.effort, 'medium');
+  assert.equal(auditRuntime({ routes, role: 'novelos-pro-arbiter', mode: 'DEEP', observed: {} }).expected.effort, 'high');
   assert.equal(auditRuntime({ routes, role: 'novelos-pro-continuity', mode: 'STANDARD', observed: {} }).expected.effort, 'medium');
 });
 
@@ -81,6 +82,7 @@ test('truncated raw stays recoverable; a new chapter sees only the approved matc
   assert.equal(routine.mode, 'FAST');
   assert.deepEqual(routine.dispatch.beforeDraft, []);
   assert.deepEqual(routine.dispatch.afterDraft, ['novelos-pro-reader', 'novelos-pro-continuity']);
+  assert.equal(routine.dispatch.onStateChange, 'novelos-pro-curator');
   assert.equal(planChapter(root, { ...request, parentVersion: 'GENESIS' }).decision, 'STALE_BASELINE');
   const missing = planChapter(root, { ...request, requiredFactKeys: ['knowledge:客人.钥匙位置'] });
   assert.equal(missing.decision, 'MISSING_EVIDENCE');
@@ -90,7 +92,12 @@ test('truncated raw stays recoverable; a new chapter sees only the approved matc
   assert.deepEqual(creativeOnly.dispatch.beforeDraft, ['novelos-pro-opus']);
   assert.deepEqual(creativeOnly.dispatch.afterDraft, ['novelos-pro-reader', 'novelos-pro-continuity']);
   const finale = planChapter(root, { ...request, risks: ['volume_end'] });
-  assert.deepEqual(finale.dispatch.beforeDraft, ['novelos-pro-arbiter']);
+  assert.equal(finale.mode, 'STANDARD');
+  assert.deepEqual(finale.dispatch.beforeDraft, []);
+  assert.deepEqual(finale.dispatch.afterDraft, ['novelos-pro-reader', 'novelos-pro-continuity']);
+  const disputedFinale = planChapter(root, { ...request, risks: ['volume_end', 'unresolved_conflict'] });
+  assert.equal(disputedFinale.mode, 'DEEP');
+  assert.deepEqual(disputedFinale.dispatch.beforeDraft, ['novelos-pro-arbiter']);
   const critical = planChapter(root, { ...request, risks: ['foreshadow_payoff', 'creative_difficulty'] });
   assert.equal(critical.mode, 'STANDARD');
   assert.deepEqual(critical.dispatch.beforeDraft, ['novelos-pro-opus', 'novelos-pro-dramaturg']);

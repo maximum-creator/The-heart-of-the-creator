@@ -24,7 +24,7 @@
 可带最多十个 `activeThreads`。返回的 `suggestedEvidence` 包含活跃线和已到期的开放承诺，按兑现章排序。查看 `dueCount` 和 `omittedSuggestions`，有取证遗漏时缩小到故事线或点名所需事实。到期项进入关键章路径，导演决定本章兑现、延后或请求作者裁决。
 
 - `creative_difficulty` 增加 Opus，`viewpoint_change`、`relationship_turn`、`foreshadow_payoff` 或 `timeline_jump` 进入关键章路径。
-- `volume_end`、`cross_chapter_replan` 或 `unresolved_conflict` 触发 Astra 复核。等导演处理复核未决项后再交 Carbon。
+- `volume_end` 保留独立盲读和连续性审计。只有 `cross_chapter_replan` 或 `unresolved_conflict` 才加卷级复核。等导演处理复核未决项后再交 Carbon。
 - `sample_review` 增加 Sonnet 独立盲读。作者批准后再走下一章，MCP 返回的前章尾段按原样传入 `previousTail`。
 
 `READY_FOR_HANDOFF` 表示基准匹配、请求的事实齐全并已产出调度单。它允许导演按序执行，前置复核的结论仍需记录。`STALE_BASELINE` 或 `MISSING_EVIDENCE` 时停在取证。核对事实应回到结果中的章节、引句和稿件哈希。
@@ -42,7 +42,7 @@
 - `REVIEW_UNTRACKED` 逐份查看旧版遗留记录。
 - `REVALIDATE_BASELINE` 核对后续承接是否仍成立。
 
-先由 Sol 对照作者拟改内容和工具报告审计。只有波及卷线、需要跨章重排或留下未解决的跨章硬冲突时，才加 Astra 独立复核；实际重审范围由作者确认。未暂存的工作稿不在报告范围内。报告是只读预览。
+先由 Sonnet 连续性审计员对照作者拟改内容和工具报告核对。只有需要跨章重排或留下未解决的跨章硬冲突时才加卷级复核。实际重审范围由作者确认。未暂存的工作稿不在报告范围内。报告是只读预览。
 
 ## 作者终审
 
