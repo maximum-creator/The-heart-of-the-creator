@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "edition": "NovelOS Pro",
-  "version": "1.18.0",
+  "version": "1.18.1",
   "roles": {
     "novelos-pro-director": {
       "name": "总导演",
@@ -60,7 +60,7 @@
         "enableThinkingMode": true,
         "reasoningEffort": "medium"
       },
-      "goal": "隔离场景方案及创作辅助意见，盲读 Carbon 稿。",
+      "goal": "隔离场景方案及副写意见，匿名读当前主笔稿。",
       "cap": 4096
     },
     "novelos-pro-editor": {

@@ -116,4 +116,4 @@ See [Contributing](CONTRIBUTING.md), the [changelog](CHANGELOG.md), and the [min
 
 ## NovelOS Pro
 
-[NovelOS Pro 1.18.0](pro/README.md) is a local FeelFish workflow for serial fiction and scripts. Carbon writes the manuscript and Opus helps with difficult character choices on request. The director dispatches work from the approved story design, and the author chooses the final revision.
+[NovelOS Pro 1.18.1](pro/README.md) is a local FeelFish workflow for serial fiction and scripts. Carbon writes the manuscript and Opus helps with difficult character choices on request. The director dispatches work from the approved story design, and the author chooses the final revision.

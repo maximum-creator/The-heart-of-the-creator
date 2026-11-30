@@ -3,11 +3,12 @@ import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
   describeCandidate, listWorkflowDrafts, prepareChapter, readCanon, readReworkHistory, readSavedCandidate, readSavedRaw,
-  saveQualityReview, saveRaw, saveReworkVersion, verifyChapterDelivery, workflowRecord,
+  reserveWriterSlot, saveQualityReview, saveRaw, saveReworkVersion, verifyChapterDelivery, workflowRecord,
 } from './canon.mjs';
 import { planChapter } from './dispatch.mjs';
 import { configuredWriterModel, deputyId, writerId, writerModels } from './writer-route.mjs';
 import { selectStoryDesign, useStoryDesign } from './story-design.mjs';
+import { evaluateWorkReadiness } from './work-readiness.mjs';
 import { applyAuthorRework, planAuthorRework } from './rework.mjs';
 
 const digest = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -84,13 +85,31 @@ export function prepareRun(root, input) {
 
 export function claimWriter(root, input) {
   const record = workflowRecord(root, input, 'prepare');
-  currentRun(root, input);
+  const { handoff } = currentRun(root, input);
   const task = writerTask(record, false);
   if (workflowRecord(root, input, 'capture')) return { decision: 'RAW_ALREADY_CAPTURED', runSha256: record.sha256 };
-  const claim = workflowRecord(root, input, 'dispatch', { runSha256: record.sha256, writer: task.dispatch.writer,
+  const { bookId, chapter, parentVersion } = handoff;
+  const slot = reserveWriterSlot(root, { format: 'NOVEL', bookId, chapter, parentVersion },
+    { ...input, requestSha256: record.sha256 });
+  if (slot.decision !== 'DISPATCH_GRANTED') return { ...slot, runSha256: record.sha256 };
+  workflowRecord(root, input, 'dispatch', { runSha256: record.sha256, writer: task.dispatch.writer,
     writerModel: task.dispatch.writerModel });
-  return claim.created ? { ...task, decision: 'DISPATCH_GRANTED' }
-    : { decision: 'DISPATCH_ALREADY_RESERVED', runSha256: record.sha256 };
+  return { ...task, ...slot };
+}
+
+function claimScript(root, { work, workPlanSha256, runId, takeover, preDraftRefs }) {
+  const task = evaluateWorkReadiness(work);
+  if (task.decision !== 'READY_TO_PLAN_DRAFT') return { decision: 'SCRIPT_ORDER_REQUIRED', reason: task.decision };
+  need(task.format !== 'NOVEL' && task.workPlanSha256 === workPlanSha256, 'Supply a matching script work order');
+  const pending = task.order.dispatch.beforeDraft.filter((role) => {
+    const evidence = preDraftRefs?.[role];
+    return evidence?.workPlanSha256 !== workPlanSha256 || evidence.decision !== 'PASS' || !present(evidence.evidenceRef)
+      || (role === deputyId && !['question', 'suggestion', 'tradeoff'].every((key) => compactNote(evidence.note?.[key])));
+  });
+  if (pending.length) return { decision: 'PRE_DRAFT_REVIEW_REQUIRED', pending, workPlanSha256 };
+  const unit = { format: task.format, workId: work.story.workId, unitId: work.unit.id };
+  const slot = reserveWriterSlot(root, unit, { runId, requestSha256: workPlanSha256, takeover });
+  return slot.decision === 'DISPATCH_GRANTED' ? { ...slot, workPlanSha256, order: task.order } : slot;
 }
 
 function claimDispatch(root, input) {
@@ -211,10 +230,10 @@ export function runStatus(root, { bookId, runId }) {
 if (process.argv[1] && pathToFileURL(fs.realpathSync(process.argv[1])).href === import.meta.url) {
   try {
     const [command, vault, inputFile, ...extra] = process.argv.slice(2);
-    const commands = { prepare: prepareRun, claim: claimDispatch, capture: captureRun, 'rework-plan': prepareRework,
+    const commands = { prepare: prepareRun, claim: claimDispatch, 'claim-script': claimScript, capture: captureRun, 'rework-plan': prepareRework,
       draft: prepareDraft, audit: reviewDraft, status: runStatus };
     need(Object.hasOwn(commands, command) && vault && inputFile && extra.length === 0,
-      'Usage: node run.mjs prepare|claim|capture|rework-plan|draft|audit|status <vault> <input.json|->');
+      'Usage: node run.mjs prepare|claim|claim-script|capture|rework-plan|draft|audit|status <vault> <input.json|->');
     const input = JSON.parse(fs.readFileSync(inputFile === '-' ? 0 : inputFile, 'utf8').replace(/^\uFEFF/u, ''));
     need(input && typeof input === 'object' && !Array.isArray(input), 'Expected a workflow input JSON object');
     console.log(JSON.stringify(commands[command](vault, input), null, 2));

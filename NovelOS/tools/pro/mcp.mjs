@@ -10,7 +10,7 @@ import { evaluateWorkReadiness } from './work-readiness.mjs';
 import { planAuthorRework, checkAuthorRework } from './rework.mjs';
 import { configuredWriterModel } from './writer-route.mjs';
 
-const version = '1.18.0';
+const version = '1.18.1';
 const str = { type: 'string' };
 const object = { type: 'object' };
 const props = (properties, required) => ({ type: 'object', properties, required, additionalProperties: false });

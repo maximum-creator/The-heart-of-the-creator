@@ -34,6 +34,12 @@ node NovelOS/tools/pro/run.mjs audit "D:/NovelOS/private-canon" "D:/NovelOS/loca
 
 用 `canon.mjs rework-history` 查看本次和上一版的逐字差异。回退就重新选某个质量合格的旧版本，草稿和失败版依然保留。最后按 [作者终审](author-rework.md#同一写作运行的后续返工) 执行明确的选稿和批准；自动运行入口停在 `AUTHOR_REVIEW_REQUIRED`。
 
+## 同一章或同一集的重复派单
+
+同一 vault 下，小说按书、章和批准基准保留主写名额；剧本按作品、载体和稳定的单元 ID 保留名额。已领取时返回原运行 ID 和 `claimSha256`，换会话、换 runId、修改剧本工作单都不会重新获得许可。1.18.0 留下的小说派单也会核对。保留历史运行，先查子会话和原稿。确需整稿重写时，作者确认上一请求已结束，再以新 runId 传 `takeover: { previousClaimSha256, priorRequestsEnded: true, authorRef }`。这个确认由作者或可验证的宿主结果提供；工具本身看不到远端请求状态。
+
+剧本使用 `node NovelOS/tools/pro/run.mjs claim-script <vault> <input.json>`。输入包括原立项参数 `work`、本机计算的 `workPlanSha256` 和 `runId`。如工作单列了前置岗位，每项 `preDraftRefs[岗位ID]` 带工作单哈希 `workPlanSha256`、`decision: PASS`、实际 `evidenceRef`；副写另附三项短建议。普通单元可直接领取。不同用户或进程协作时指向同一 vault。
+
 ## 可选的章长复核
 
 日常在 FeelFish 查看章节总字数。作者要对某章审核稿长时，在 `prepare` 的顶层输入加入目标。

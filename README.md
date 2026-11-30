@@ -102,6 +102,6 @@ MIT License。你可以使用、修改和分发，但模型服务、FeelFish 及
 
 ## NovelOS Pro
 
-[NovelOS Pro 1.18.0](pro/README.md) 用于长篇连载与剧本。Carbon 负责整稿，Opus 按需协助处理人物选择。总导演按卷设计派单，作者可按段返工并选定终稿。
+[NovelOS Pro 1.18.1](pro/README.md) 用于长篇连载与剧本。Carbon 负责整稿，Opus 按需协助处理人物选择。总导演按卷设计派单，作者可按段返工并选定终稿。
 
 用 `node scripts/build-novelos-pro.mjs <尚不存在的本地目录>` 生成可导入 FeelFish 的独立项目。

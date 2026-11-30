@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { execFile, spawnSync } from 'node:child_process';
+import { promisify } from 'node:util';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -19,6 +20,24 @@ async function authorDesignFor(bookId) {
   return { design, approval: { designSha256: inspectStoryDesign(design).designSha256, authorRef: 'offline fixture' },
     focus: { rules: ['public-promise'], characters: ['song-zhi'] } };
 }
+
+test('two independent processes get one writer for the same episode despite different run ids', async (t) => {
+  const vault = fs.mkdtempSync(path.join(os.tmpdir(), 'novelos-episode-claim-'));
+  t.after(() => fs.rmSync(vault, { recursive: true, force: true }));
+  const work = await load('templates/work-readiness.example.json');
+  work.format = 'LONG_DRAMA';
+  work.unit.productionLimit = 'offline fixture';
+  const { evaluateWorkReadiness } = await import('../NovelOS/tools/pro/work-readiness.mjs');
+  const { workPlanSha256 } = evaluateWorkReadiness(work);
+  const results = await Promise.all(['session-a', 'session-b'].map(async (runId) => {
+    const input = path.join(vault, runId + '.json');
+    fs.writeFileSync(input, JSON.stringify({ work, workPlanSha256, runId }));
+    const { stdout } = await promisify(execFile)(process.execPath, ['NovelOS/tools/pro/run.mjs', 'claim-script', vault, input]);
+    return JSON.parse(stdout);
+  }));
+  assert.deepEqual(results.map((r) => r.decision).sort(), ['DISPATCH_GRANTED', 'UNIT_ALREADY_RESERVED']);
+  assert.equal(results[0].claimSha256, results[1].claimSha256);
+});
 
 test('packaged run resumes the same chapter, locks two reworks and requires the active author selection', async (t) => {
   const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'novelos-local-run-'));
@@ -88,6 +107,12 @@ test('packaged run resumes the same chapter, locks two reworks and requires the 
   assert.equal(scriptDispatch.writerModel, 'feelfish/claude-opus-5-5');
   assert.deepEqual(scriptDispatch.beforeDraft, ['novelos-pro-opus']);
   assert.equal(scriptDispatch.deputyModel, 'feelfish/gemini-4-carbon');
+  const workPlanSha256 = JSON.parse(scriptPlan.stdout).workPlanSha256;
+  const claimScript = { work: scriptOrder, workPlanSha256, runId: 'script-first' };
+  assert.equal(call('claim-script', claimScript, opusRunner).decision, 'PRE_DRAFT_REVIEW_REQUIRED');
+  claimScript.preDraftRefs = { 'novelos-pro-opus': { ...preDraftRefs(workPlanSha256)['novelos-pro-opus'], workPlanSha256 } };
+  assert.equal(call('claim-script', claimScript, opusRunner).decision, 'DISPATCH_GRANTED');
+  assert.equal(call('claim-script', { ...claimScript, runId: 'other-script' }, opusRunner).decision, 'UNIT_ALREADY_RESERVED');
   const opusPlan = { ...gated.plan, writerModel: 'OPUS' };
   const opusArgs = { ...gated, runId: 'opus-writer', plan: opusPlan };
   const opusHold = call('prepare', opusArgs, opusRunner);
@@ -122,6 +147,15 @@ test('packaged run resumes the same chapter, locks two reworks and requires the 
   const run = { bookId, runId, runSha256: prepared.runSha256 };
   assert.equal(call('claim', run).decision, 'DISPATCH_GRANTED');
   assert.equal(call('claim', run).decision, 'DISPATCH_ALREADY_RESERVED');
+  const secondTask = call('prepare', { ...base, runId: 'different-session' });
+  const secondRun = { bookId, runId: secondTask.runId, runSha256: secondTask.runSha256 };
+  const busy = call('claim', secondRun);
+  assert.equal(busy.decision, 'UNIT_ALREADY_RESERVED');
+  assert.deepEqual(busy.ownerRunIds, [runId]);
+  const takeover = { previousClaimSha256: busy.claimSha256, authorRef: 'offline operator', priorRequestsEnded: true };
+  assert.equal(call('claim', { ...secondRun, takeover: { ...takeover, priorRequestsEnded: false } }).decision, 'UNIT_ALREADY_RESERVED');
+  assert.equal(call('claim', { ...secondRun, takeover }).decision, 'DISPATCH_GRANTED');
+  assert.equal(call('claim', { ...run, takeover }).decision, 'UNIT_ALREADY_RESERVED');
   assert.equal(call('prepare', base).decision, 'DISPATCH_ALREADY_RESERVED');
   fails('capture', { ...run, runSha256: '0'.repeat(64), raw }, /receipt does not match/);
   fails('draft', { ...run, changes }, /Capture the exact original/);

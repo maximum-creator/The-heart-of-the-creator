@@ -197,6 +197,62 @@ export function listWorkflowDrafts(root, { bookId, runId }) {
     .map((name) => name.slice(6, -5));
 }
 
+// Older chapter runs recorded a dispatch in the run directory only.
+function previousChapterClaims(root, bookId, chapter, parentVersion) {
+  const dir = folder(bookRoot(root, bookId, false), 'runs', false);
+  if (!fs.existsSync(dir)) return [];
+  const owners = [];
+  for (const name of fs.readdirSync(dir)) {
+    if (!name.endsWith('.workflow') || !fs.existsSync(path.join(dir, name, 'dispatch.json'))) continue;
+    const runId = name.slice(0, -'.workflow'.length);
+    const prepared = workflowRecord(root, { bookId, runId }, 'prepare');
+    const handoff = prepared?.payload.prepared.handoff;
+    if (handoff?.chapter === chapter && handoff.parentVersion === parentVersion) owners.push(runId);
+  }
+  return owners.sort();
+}
+
+export function reserveWriterSlot(root, unit, { runId, requestSha256, takeover }) {
+  need(id.test(runId) && typeof runId === 'string' && hex.test(requestSha256), 'Invalid dispatch request identity');
+  const base = fs.realpathSync(root);
+  const dir = folder(folder(base, '.writer-slots'), digest(json(unit)));
+  function readSlot(sequence) {
+    const { claimSha256, ...body } = read(chapterFile(dir, sequence));
+    need(body.sequence === sequence && json(body.unit) === json(unit) && claimSha256 === digest(json(body)),
+      'Invalid writer reservation');
+    return { ...body, claimSha256 };
+  }
+  const count = fs.readdirSync(dir).filter((file) => /^\d{8}\.json$/u.test(file)).length;
+  const prior = count ? readSlot(count) : null;
+  const owners = prior?.ownerRunIds ?? (unit.format === 'NOVEL'
+    ? previousChapterClaims(root, unit.bookId, unit.chapter, unit.parentVersion) : []);
+  const expected = prior?.claimSha256 ?? digest(json({ unit, owners }));
+  if (owners.includes(runId)) return { decision: 'DISPATCH_ALREADY_RESERVED', ownerRunIds: owners, claimSha256: expected };
+  if (owners.length && !(takeover?.previousClaimSha256 === expected && takeover.priorRequestsEnded === true
+    && typeof takeover.authorRef === 'string' && takeover.authorRef.trim() && takeover.authorRef.length <= 180)) {
+    return { decision: 'UNIT_ALREADY_RESERVED', ownerRunIds: owners, claimSha256: expected };
+  }
+  if (!owners.length && takeover) throw new Error('A replacement requires an existing writer reservation');
+  // Reusing an old run id would make its original handoff ambiguous.
+  if (count && takeover) {
+    for (let i = 1; i <= count; i++) {
+      const event = readSlot(i);
+      need(!event.ownerRunIds.includes(runId) && !event.previousRunIds?.includes(runId), 'Use a fresh replacement run id');
+    }
+  }
+  const body = { unit, sequence: count + 1, ownerRunIds: [runId], requestSha256,
+    ...(owners.length && { previousClaimSha256: expected, previousRunIds: owners, authorRef: takeover.authorRef }) };
+  const claimSha256 = digest(json(body));
+  try { append(chapterFile(dir, body.sequence), { ...body, claimSha256 }); }
+  catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+    const winner = readSlot(body.sequence);
+    return { decision: winner.ownerRunIds.includes(runId) ? 'DISPATCH_ALREADY_RESERVED' : 'UNIT_ALREADY_RESERVED',
+      ownerRunIds: winner.ownerRunIds, claimSha256: winner.claimSha256 };
+  }
+  return { decision: 'DISPATCH_GRANTED', claimSha256 };
+}
+
 const previousTail = (head) => [...(head.final ?? '')].slice(-600).join('');
 const dueKeys = (head) => Object.keys(head.facts).filter((key) =>
   head.facts[key].thread?.status === 'open' && head.facts[key].thread.dueChapter <= head.chapter + 1).sort();
