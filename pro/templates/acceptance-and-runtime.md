@@ -2,7 +2,7 @@
 
 ## 分项核对运行参数
 
-路由目标见 `model-routes.json`。Sonnet 导演与连续性审计默认 low，关键章目标 medium。Carbon 和 Opus 两条主笔均从 medium 起步。Neon 卷级复核目标 medium，复杂状态提取目标 low。已有同一基准的 MCP 回执可直接复用。导入文件省略采样参数。FeelFish 推荐档与建议预算以实际调用回执确认。
+路由目标见 `model-routes.json`。Sonnet 导演与连续性审计默认 low，关键章目标 medium。正文岗位随项目固定为 Carbon 或 Opus，目标 medium。Neon 卷级复核目标 medium，复杂状态提取目标 low。导入文件省略采样参数。FeelFish 推荐档与建议预算以实际调用回执确认。
 
 用同一次调用的脱敏请求与响应填 `runtime-observation.example.json`。记录实际请求模型、实际返回模型、服务商与请求 ID、档位、发出的最大输出 Token、输入、思考及可见 Token、结束原因、耗时和费用。思考与可见 Token 依据计费详情拆分，不能从字数或一个 completion 合计反推。无明确字段留空。Sonnet 按岗位分别核验；总导演额外核对子会话分派。按 FeelFish 状态栏日志核对积分，把章务、写稿、审读与返工的已发生费用归入同一章。回执不要含正文、提示、密钥或原始头部。
 

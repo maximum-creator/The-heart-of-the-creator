@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { allowedWriterModels, writerId, writerModels } from '../NovelOS/tools/pro/writer-route.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const pro = path.join(root, 'pro');
@@ -40,14 +41,19 @@ export function loadProBindings(source, roles) {
   }
   const orphaned = [...available].filter((skill) => !used.has(skill));
   if (orphaned.length) throw new Error('Unassigned Pro skills: ' + orphaned.join(', '));
+  for (const [id, { tools, skills }] of bindings) {
+    if (skills.includes('pro-drafting') !== (id === writerId) || (id === writerId && tools.length)
+      || tools.includes('call_sub_agent') !== (id === director)) throw new Error('Invalid single-writer dispatch: ' + id);
+  }
   return bindings;
 }
 
 export function validateProRoutes(roles) {
-  const ids = ['director', 'dramaturg', 'opus', 'gemini', 'opus-writer', 'reader', 'editor', 'continuity', 'curator', 'arbiter'];
+  const ids = ['director', 'dramaturg', 'opus', 'gemini', 'reader', 'editor', 'continuity', 'curator', 'arbiter'];
   if (Object.keys(roles).length !== ids.length || ids.some((id) => !Object.hasOwn(roles, 'novelos-pro-' + id))) {
     throw new Error('Unexpected role set');
   }
+  if (!allowedWriterModels.includes(roles[writerId].model?.modelName)) throw new Error('Invalid project writer route');
   const effortLevels = ['low', 'medium', 'high'];
   for (const [id, { model, cap, effortByMode }] of Object.entries(roles)) {
     if (!/^novelos-pro-[a-z]+(?:-[a-z]+)*$/.test(id) || !model?.modelId || !model?.modelName || !Number.isInteger(cap) || cap < 1024) {
@@ -67,35 +73,39 @@ export function validateProRoutes(roles) {
   }
 }
 
-export function buildPro(destination) {
-  validateProRoutes(manifest.roles);
+export function buildPro(destination, writerPreset = 'CARBON') {
+  if (!Object.hasOwn(writerModels, writerPreset)) throw new Error('Choose --writer=carbon or --writer=opus');
+  const project = structuredClone(manifest);
+  project.roles[writerId].model.modelName = writerModels[writerPreset];
+  validateProRoutes(project.roles);
   const source = path.join(pro, '.feelfish');
-  const bindings = loadProBindings(source, manifest.roles);
+  const bindings = loadProBindings(source, project.roles);
   const target = path.resolve(destination);
   fs.mkdirSync(target);
   const ff = path.join(target, '.feelfish');
-  fs.cpSync(source, ff, { recursive: true });
-  const routing = Object.entries(manifest.roles);
+  fs.mkdirSync(path.join(ff, 'agents'), { recursive: true });
+  fs.cpSync(path.join(source, 'skills'), path.join(ff, 'skills'), { recursive: true });
+  const routing = Object.entries(project.roles);
   for (const [id, { agent, tools, definitions }] of bindings) {
     // Embed the only skill where the role cannot read a project file.
-    if (!tools.includes('read_file_content')) {
-      fs.writeFileSync(path.join(ff, 'agents', id + '.md'), agent.trimEnd() + '\n\n' + definitions[0] + '\n');
-    }
+    const content = tools.includes('read_file_content') ? agent : agent.trimEnd() + '\n\n' + definitions[0] + '\n';
+    fs.writeFileSync(path.join(ff, 'agents', id + '.md'), content, { flag: 'wx' });
   }
-  const solution = { version: 1, name: 'NovelOS Pro ' + manifest.version, primaryAgentId: director,
+  const solution = { version: 1, name: 'NovelOS Pro ' + project.version, primaryAgentId: director,
     description: '卷级策划、单稿创作、独立审计、局部精修和作者批准后的章节交接。',
     agents: routing.map(([id, route]) => ({ id, recommendedModel: route.model })) };
   fs.mkdirSync(path.join(ff, 'solutions'));
   json(path.join(ff, 'solutions', 'feelfish-custom.json'), solution);
   json(path.join(ff, 'solution.json'), { currentSolutionId: 'feelfish-custom',
     agentModels: Object.fromEntries(routing.map(([id, route]) => [id, route.model])) });
-  for (const source of ['README.md', 'AGENTS.md', 'model-routes.json', 'scene-packet.example.json', 'chapter-plan.example.json', 'chapter-handoff.example.json',
+  json(path.join(target, 'model-routes.json'), project);
+  for (const source of ['README.md', 'AGENTS.md', 'scene-packet.example.json', 'chapter-plan.example.json', 'chapter-handoff.example.json',
     'runtime-observation.example.json', 'canon-candidate.example.json', 'quality-review.example.json', 'MARKETPLACE.md']) {
     fs.copyFileSync(path.join(pro, source), path.join(target, source), fs.constants.COPYFILE_EXCL);
   }
   fs.cpSync(path.join(pro, 'templates'), path.join(target, 'templates'), { recursive: true });
   fs.copyFileSync(path.join(root, 'LICENSE'), path.join(target, 'LICENSE'), fs.constants.COPYFILE_EXCL);
-  for (const source of ['NovelOS/tools/pro/workflow.mjs', 'NovelOS/tools/pro/mcp.mjs', 'NovelOS/tools/pro/dispatch.mjs', 'NovelOS/tools/pro/canon.mjs', 'NovelOS/tools/pro/run.mjs', 'NovelOS/tools/pro/quality-review.mjs', 'NovelOS/tools/pro/runtime-audit.mjs', 'NovelOS/tools/pro/work-readiness.mjs', 'NovelOS/tools/pro/rework.mjs', 'NovelOS/tools/pro/story-prep.mjs', 'NovelOS/tools/eval/chapter-length.mjs', 'NovelOS/tools/eval/raw-prose-delivery-audit.mjs']) {
+  for (const source of ['NovelOS/tools/pro/workflow.mjs', 'NovelOS/tools/pro/mcp.mjs', 'NovelOS/tools/pro/dispatch.mjs', 'NovelOS/tools/pro/canon.mjs', 'NovelOS/tools/pro/run.mjs', 'NovelOS/tools/pro/quality-review.mjs', 'NovelOS/tools/pro/runtime-audit.mjs', 'NovelOS/tools/pro/work-readiness.mjs', 'NovelOS/tools/pro/rework.mjs', 'NovelOS/tools/pro/story-prep.mjs', 'NovelOS/tools/pro/writer-route.mjs', 'NovelOS/tools/eval/chapter-length.mjs', 'NovelOS/tools/eval/raw-prose-delivery-audit.mjs']) {
     const to = path.join(target, source);
     fs.mkdirSync(path.dirname(to), { recursive: true });
     fs.copyFileSync(path.join(root, source), to, fs.constants.COPYFILE_EXCL);
@@ -114,6 +124,9 @@ export function buildPro(destination) {
 }
 
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  if (!process.argv[2]) throw new Error('Usage: node scripts/build-novelos-pro.mjs <new-output-directory>');
-  process.stdout.write(buildPro(process.argv[2]) + '\n');
+  const [destination, writer, ...rest] = process.argv.slice(2);
+  if (!destination || rest.length || (writer !== undefined && !/^--writer=(carbon|opus)$/u.test(writer))) {
+    throw new Error('Usage: node scripts/build-novelos-pro.mjs <new-output-directory> [--writer=carbon|--writer=opus]');
+  }
+  process.stdout.write(buildPro(destination, writer?.slice('--writer='.length).toUpperCase()) + '\n');
 }

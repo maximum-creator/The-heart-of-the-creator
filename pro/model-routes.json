@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "edition": "NovelOS Pro",
-  "version": "1.16.1",
+  "version": "1.17.0",
   "roles": {
     "novelos-pro-director": {
       "name": "总导演",
@@ -42,25 +42,14 @@
       "cap": 4096
     },
     "novelos-pro-gemini": {
-      "name": "默认正文主笔 Carbon",
+      "name": "唯一正文主笔",
       "model": {
         "modelId": "feelfish",
         "modelName": "feelfish/gemini-4-carbon",
         "enableThinkingMode": true,
         "reasoningEffort": "medium"
       },
-      "goal": "从已核准章包写一版完整正文。",
-      "cap": 12288
-    },
-    "novelos-pro-opus-writer": {
-      "name": "可选正文主笔 Opus",
-      "model": {
-        "modelId": "feelfish",
-        "modelName": "feelfish/claude-opus-5-5",
-        "enableThinkingMode": true,
-        "reasoningEffort": "medium"
-      },
-      "goal": "作者选定后，按同一主笔契约独立完成整个单元。",
+      "goal": "从已批准章包或工作单起稿，使用项目固定模型交一版成稿。",
       "cap": 12288
     },
     "novelos-pro-reader": {

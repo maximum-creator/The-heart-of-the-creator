@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { writerRoles } from './dispatch.mjs';
+import { configuredWriterModel, writerId, writerModels } from './writer-route.mjs';
 import { assessPositioning } from './story-prep.mjs';
 
 const hash = (data) => createHash('sha256').update(data).digest('hex');
@@ -69,7 +69,7 @@ function validatePlan(story, unit, profile) {
   }
   for (const key of ['id', 'objective', 'change']) need(text(unit?.[key]), 'unit.' + key);
   const writerModel = unit?.writerModel;
-  need(writerModel === undefined || (typeof writerModel === 'string' && Object.hasOwn(writerRoles, writerModel)), 'unit.writerModel');
+  need(writerModel === undefined || (typeof writerModel === 'string' && Object.hasOwn(writerModels, writerModel)), 'unit.writerModel');
   const risks = unit?.risks;
   need(Array.isArray(risks) && new Set(risks).size === risks.length && risks.every((risk) =>
     ['creative_difficulty', 'cross_unit_conflict', 'payoff', 'sample_review', 'scene_design'].includes(risk)), 'unit.risks');
@@ -83,15 +83,15 @@ function validatePlan(story, unit, profile) {
   return gaps;
 }
 
-function schedule({ risks, writerModel = 'CARBON' }) {
+function schedule(risks, projectWriter) {
   const deep = risks.includes('cross_unit_conflict');
   const needsSceneDesign = deep || risks.includes('payoff') || risks.includes('scene_design');
   const needsCreativeSupport = risks.includes('creative_difficulty');
   return {
-    director: 'novelos-pro-director', tools: 'LOCAL_MCP', writer: writerRoles[writerModel],
+    director: 'novelos-pro-director', tools: 'LOCAL_MCP', writer: writerId, writerModel: projectWriter,
     beforeDraft: [
       ...(deep ? ['novelos-pro-arbiter'] : []),
-      ...(needsCreativeSupport && writerModel === 'CARBON' ? ['novelos-pro-opus'] : []),
+      ...(needsCreativeSupport && projectWriter === writerModels.CARBON ? ['novelos-pro-opus'] : []),
       ...(needsSceneDesign ? ['novelos-pro-dramaturg'] : []),
     ],
     afterDraft: [
@@ -119,16 +119,21 @@ export function evaluateWorkReadiness(input = {}) {
   }
   const missing = validatePlan(story, unit, profile);
   if (missing.length) return { decision: 'RETURN_TO_DEVELOPMENT', format, missing, owner: 'novelos-pro-director' };
+  const projectWriter = configuredWriterModel();
+  if (unit.writerModel !== undefined && writerModels[unit.writerModel] !== projectWriter) {
+    return { decision: 'WRITER_CONFIGURATION_MISMATCH', format, writerModel: projectWriter };
+  }
   const positioning = assessPositioning(story.audience, story.positioning);
   if (positioning.missing) return { decision: 'RETURN_TO_DEVELOPMENT', format,
     missing: positioning.missing.map((key) => 'story.positioning.' + key), owner: 'novelos-pro-director' };
 
   const storyPlanSha256 = hash(JSON.stringify(story));
-  const workPlanSha256 = hash(JSON.stringify({ format, storyPlanSha256, unit }));
+  const workPlanSha256 = hash(JSON.stringify({ format, storyPlanSha256, unit,
+    ...(projectWriter !== writerModels.CARBON && { writerModel: projectWriter }) }));
   const result = {
     format, storyPlanSha256, workPlanSha256,
     order: { format, unit, audience: { segment: story.audience.segment, promise: story.audience.promise },
-      delivery: profile.delivery, reviewChecks: profile.checks, dispatch: schedule(unit) },
+      delivery: profile.delivery, reviewChecks: profile.checks, dispatch: schedule(unit.risks, projectWriter) },
     marketBasis: positioning.basis, positioningEvidence: positioning,
   };
   if (!review) return { decision: 'READY_TO_PLAN_DRAFT', ...result };

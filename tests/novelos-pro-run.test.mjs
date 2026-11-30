@@ -23,10 +23,10 @@ test('packaged run resumes the same chapter, locks two reworks and requires the 
   const [example, handoff, exampleReview] = await Promise.all([
     load('canon-candidate.example.json'), load('chapter-handoff.example.json'), load('quality-review.example.json'),
   ]);
-  const invoke = (command, input) => spawnSync(process.execPath, [script, command, vault, '-'],
+  const invoke = (command, input, entry = script) => spawnSync(process.execPath, [entry, command, vault, '-'],
     { input: JSON.stringify(input), encoding: 'utf8' });
-  const call = (command, input) => {
-    const result = invoke(command, input);
+  const call = (command, input, entry) => {
+    const result = invoke(command, input, entry);
     assert.equal(result.status, 0, result.stderr);
     return JSON.parse(result.stdout);
   };
@@ -50,14 +50,41 @@ test('packaged run resumes the same chapter, locks two reworks and requires the 
   const prepared = call('prepare', base);
   assert.equal(prepared.decision, 'READY_TO_WRITE');
   assert.equal(prepared.dispatch.writer, 'novelos-pro-gemini');
+  assert.equal(prepared.dispatch.writerModel, 'feelfish/gemini-4-carbon');
+  const opusRoot = buildPro(path.join(temporary, 'opus-project'), 'OPUS');
+  const opusRunner = path.join(opusRoot, 'NovelOS/tools/pro/run.mjs');
+  const scriptOrder = await load('templates/work-readiness.example.json');
+  scriptOrder.format = 'LONG_DRAMA';
+  scriptOrder.unit.productionLimit = '离线场次测试';
+  scriptOrder.unit.risks = ['creative_difficulty'];
+  const scriptPlan = spawnSync(process.execPath, [path.join(opusRoot, 'NovelOS/tools/pro/mcp.mjs'),
+    'call', 'novelos_pro_evaluate_work', '-'], { input: JSON.stringify(scriptOrder), encoding: 'utf8' });
+  assert.equal(scriptPlan.status, 0, scriptPlan.stderr);
+  const scriptDispatch = JSON.parse(scriptPlan.stdout).order.dispatch;
+  assert.equal(scriptDispatch.writer, 'novelos-pro-gemini');
+  assert.equal(scriptDispatch.writerModel, 'feelfish/claude-opus-5-5');
+  assert.deepEqual(scriptDispatch.beforeDraft, []);
   const opusPlan = { ...gated.plan, writerModel: 'OPUS' };
-  const opus = call('prepare', { ...gated, runId: 'opus-writer', plan: opusPlan });
+  const opus = call('prepare', { ...gated, runId: 'opus-writer', plan: opusPlan }, opusRunner);
   assert.equal(opus.decision, 'READY_TO_WRITE');
-  assert.equal(opus.dispatch.writer, 'novelos-pro-opus-writer');
+  assert.equal(opus.dispatch.writer, 'novelos-pro-gemini');
+  assert.equal(opus.dispatch.writerModel, 'feelfish/claude-opus-5-5');
   assert.deepEqual(opus.dispatch.beforeDraft, []);
   assert.ok(opus.dispatch.afterDraft.includes('novelos-pro-reader'));
+  for (const model of ['feelfish/claude-opus-5-5', 'feelfish/gemini-4-carbon']) {
+    const runId = model === opus.dispatch.writerModel ? 'opus-writer' : 'opus-fallback';
+    const task = call('prepare', { ...gated, runId, plan: opusPlan }, opusRunner);
+    const context = { bookId, runId, runSha256: task.runSha256 };
+    const { rawSha256 } = call('capture', { ...context, raw }, opusRunner);
+    saveDeliveryReceipt(vault, { bookId, chapter: 1, runId, parentVersion: 'GENESIS', rawSha256,
+      packetSha256: task.packetSha256, handoffSha256: task.handoffSha256,
+      scope: 'UPSTREAM_REQUEST_AND_RESPONSE', requestId: 'offline-test-' + runId,
+      actualModel: model, effort: 'medium', maxOutputTokens: 12288, finishReason: 'stop' });
+    assert.equal(call('draft', { ...context, changes, rawSha256 }, opusRunner).decision,
+      model === opus.dispatch.writerModel ? 'REVIEW_REQUIRED' : 'BLOCK_MODEL_DRIFT');
+  }
   fails('prepare', { ...base, plan: { ...base.plan, writerModel: 'OPUS' } }, /different chapter inputs/);
-  fails('prepare', { ...base, runId: 'invalid-writer', plan: { ...base.plan, writerModel: 'NEON' } }, /Invalid writerModel/);
+  fails('prepare', { ...base, runId: 'invalid-writer', plan: { ...base.plan, writerModel: 'OPUS' } }, /WRITER_CONFIGURATION_MISMATCH/);
   assert.deepEqual(prepared.lengthTarget, base.lengthTarget);
   assert.deepEqual(call('prepare', base), { ...prepared, reused: true });
   fails('prepare', { ...base, brief: { ...base.brief, readerPromise: '离线测试的不同章务' } }, /different chapter inputs/);
@@ -68,6 +95,7 @@ test('packaged run resumes the same chapter, locks two reworks and requires the 
   fails('draft', { ...run, changes }, /Capture the exact original/);
   const captured = call('capture', { ...run, raw, finishReason: 'unknown' });
   assert.equal(captured.delivery, 'REVIEW_WITHOUT_STOP_RECEIPT');
+  assert.equal(call('prepare', base).decision, 'RAW_ALREADY_CAPTURED');
   assert.deepEqual(call('capture', { ...run, raw, finishReason: 'unknown' }), captured);
   const truncated = call('prepare', { ...base, runId: 'truncated' });
   const incomplete = { ...run, runId: truncated.runId, runSha256: truncated.runSha256 };

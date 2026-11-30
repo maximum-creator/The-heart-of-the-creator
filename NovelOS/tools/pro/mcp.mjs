@@ -8,8 +8,9 @@ import { chapterPlanSchema, planChapter } from './dispatch.mjs';
 import { prepareChapter, readReworkHistory, reviewChapterImpact, verifyChapterDelivery } from './canon.mjs';
 import { evaluateWorkReadiness } from './work-readiness.mjs';
 import { planAuthorRework, checkAuthorRework } from './rework.mjs';
+import { configuredWriterModel } from './writer-route.mjs';
 
-const version = '1.16.1';
+const version = '1.17.0';
 const str = { type: 'string' };
 const object = { type: 'object' };
 const props = (properties, required) => ({ type: 'object', properties, required, additionalProperties: false });
@@ -27,7 +28,7 @@ const tools = [
     lengthTarget: props({ metric: { enum: ['han', 'visible'] }, min: { type: 'integer', minimum: 1 },
       max: { type: 'integer', minimum: 1 } }, ['metric', 'min', 'max']),
   }, ['bookId', 'chapter', 'parentVersion', 'brief', 'factKeys', 'dueDecisions']),
-    (args) => prepareChapter(process.env.NOVELOS_PRO_VAULT, args)],
+    (args) => prepareChapter(process.env.NOVELOS_PRO_VAULT, { ...args, writerModel: configuredWriterModel() })],
   ['novelos_pro_review_impact', 'Preview the impact of a proposed old-chapter change on approved chapters and staged candidates.', props({
     bookId: str, sourceChapter: { type: 'integer', minimum: 1 }, sourceFinalSha256: str, headVersion: str,
     changedFactKeys: { type: 'array', maxItems: 50, items: str }, previousTailChanged: { type: 'boolean' }, proposedFinal: str,
@@ -70,9 +71,10 @@ function checkInstallation() {
   // The quick check must remain independent of any real project or configured vault.
   const vault = fs.mkdtempSync(path.join(os.tmpdir(), 'novelos-pro-check-'));
   try {
-    const prepared = prepareChapter(vault, handoff);
+    const writerModel = configuredWriterModel();
+    const prepared = prepareChapter(vault, { ...handoff, writerModel });
     if (prepared.decision !== 'READY_TO_WRITE') throw new Error('Example handoff failed: ' + prepared.decision);
-    return { decision: 'OFFLINE_READY', version, roles: Object.keys(routes.roles).length, mcpTools: tools.length,
+    return { decision: 'OFFLINE_READY', version, roles: Object.keys(routes.roles).length, writerModel, mcpTools: tools.length,
       example: prepared.decision, scope: 'OFFLINE_FIXTURE' };
   } finally {
     fs.rmdirSync(vault);

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { checkPacket, checkDelivery, applyEdit } from './workflow.mjs';
 import { matchesRuntimeModel } from './runtime-audit.mjs';
+import { allowedWriterModels, writerModels } from './writer-route.mjs';
 import { openReviewKeys, validateQualityReview } from './quality-review.mjs';
 import { prepareCastActions } from './story-prep.mjs';
 import { analyzeChapterLength } from '../eval/chapter-length.mjs';
@@ -222,13 +223,14 @@ export function readChapterContext(root, bookId, keys = [], activeThreads = []) 
 }
 
 function compileHandoff(base, input) {
-  const { chapter, parentVersion, brief, factKeys, dueDecisions, requiresReading, lengthTarget } = input;
+  const { chapter, parentVersion, brief, factKeys, dueDecisions, requiresReading, lengthTarget, writerModel } = input;
   need(base.bookId === input.bookId && chapter === base.chapter + 1 && parentVersion === base.version, 'Stale chapter handoff');
   need(brief && typeof brief === 'object' && !Array.isArray(brief)
     && !['previousTail', 'hardFacts', 'duePayoffs', 'castActions'].some((key) => Object.hasOwn(brief, key)),
   'Handoff brief cannot supply Canon prose, the previous tail or unbound cast actions');
   need(validFactKeys(factKeys, 10) && new Set(factKeys).size === factKeys.length, 'Invalid handoff fact keys');
   need(requiresReading === undefined || typeof requiresReading === 'boolean', 'Invalid independent reading requirement');
+  need(writerModel === undefined || allowedWriterModels.includes(writerModel), 'Invalid chapter handoff writer model');
   if (lengthTarget !== undefined) {
     need(lengthTarget && typeof lengthTarget === 'object' && !Array.isArray(lengthTarget)
       && Object.keys(lengthTarget).length === 3 && ['han', 'visible'].includes(lengthTarget.metric)
@@ -259,6 +261,7 @@ function compileHandoff(base, input) {
   const evidence = Object.fromEntries(keys.map((key) => [key, base.facts[key]]));
   const handoff = { bookId: base.bookId, chapter, parentVersion, brief: normalizedBrief, factKeys: keys, dueDecisions: decisions,
     ...(requiresReading !== undefined && { requiresReading }), ...(castActions && { sceneMode: 'ENSEMBLE', castActions }),
+    ...(writerModel !== undefined && { writerModel }),
     ...(lengthTarget !== undefined && { lengthTarget: { metric: lengthTarget.metric, min: lengthTarget.min, max: lengthTarget.max } }) };
   const handoffSha256 = digest(json({ handoff, packetSha256: packetResult.packetSha256, evidence }));
   return { handoff, handoffSha256, packet: packetResult.packet, packetSha256: packetResult.packetSha256, evidence };
@@ -279,7 +282,7 @@ function normalizeDeliveryReceipt(receipt) {
   need(scope === 'UPSTREAM_REQUEST_AND_RESPONSE' && typeof requestId === 'string' && /^[\w.:-]{1,160}$/u.test(requestId)
     && typeof actualModel === 'string' && /^[\w./:-]{1,160}$/u.test(actualModel)
     && ['low', 'medium', 'high'].includes(effort) && Number.isSafeInteger(maxOutputTokens) && maxOutputTokens > 0
-    && typeof finishReason === 'string' && /^[a-z_]{1,48}$/iu.test(finishReason), 'Invalid captured Carbon runtime fields');
+    && typeof finishReason === 'string' && /^[a-z_]{1,48}$/iu.test(finishReason), 'Invalid captured writer runtime fields');
   return { bookId, chapter, runId, parentVersion, handoffSha256, packetSha256, rawSha256,
     scope, requestId, actualModel, effort, maxOutputTokens, finishReason: finishReason.toLowerCase() };
 }
@@ -293,7 +296,7 @@ export function saveDeliveryReceipt(root, receipt) {
 
 function inspectDelivery(root, { runId, raw, finishReason }, prepared) {
   if (!prepared) return checkDelivery({ raw, finishReason });
-  const { handoff: { bookId, chapter, parentVersion }, handoffSha256, packetSha256 } = prepared;
+  const { handoff: { bookId, chapter, parentVersion, writerModel = writerModels.CARBON }, handoffSha256, packetSha256 } = prepared;
   need(typeof runId === 'string' && id.test(runId), 'Invalid run id');
   const dir = folder(bookRoot(root, bookId, false), 'receipts', false);
   const file = path.join(dir, runId + '.json');
@@ -307,8 +310,8 @@ function inspectDelivery(root, { runId, raw, finishReason }, prepared) {
     return { decision: 'BLOCK_RECEIPT_MISMATCH', rawSha256 };
   }
   const { requestId, actualModel, effort, maxOutputTokens } = receipt;
-  if (!matchesRuntimeModel('feelfish/gemini-4-carbon', actualModel)) {
-    return { decision: 'BLOCK_MODEL_DRIFT', rawSha256, actualModel, requestId };
+  if (!matchesRuntimeModel(writerModel, actualModel)) {
+    return { decision: 'BLOCK_MODEL_DRIFT', rawSha256, expectedModel: writerModel, actualModel, requestId };
   }
   return { ...delivery, decision: delivery.decision === 'REVIEW_WITHOUT_STOP_RECEIPT' && delivery.finishReason !== 'unknown'
     ? 'READY_FOR_READING' : delivery.decision, receiptSha256: digest(json(receipt)), actualModel, effort, maxOutputTokens, requestId };

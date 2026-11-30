@@ -1,6 +1,6 @@
 ---
-name: NovelOS Pro 正文主笔 Carbon
-description: 根据已核准章包或剧本工作单交一版成稿。
+name: NovelOS Pro 正文主笔
+description: 唯一的完整正文和剧本成稿岗位。只接准备通过的章包或工作单。
 tools: []
 skills: [pro-drafting]
 ---

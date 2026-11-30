@@ -1,13 +1,13 @@
-# NovelOS Pro 1.16.1 · 长篇连载与剧本方案
+# NovelOS Pro 1.17.0 · 长篇连载与剧本方案
 
-独立于 NovelOS 标准版的 FeelFish 方案。Carbon 默认执笔，作者可选 Opus 5.5。每次准备锁定一位主笔。Sonnet 承担导演、架构、审读、局修和审计，Neon 处理复杂状态提取和卷级冲突。全部模型走 FeelFish 积分，作者在本机批准正式设定。
+独立于 NovelOS 标准版的 FeelFish 方案。每个项目只有一个正文岗位，默认 Carbon，构建时可固定为 Opus 5.5。Sonnet 承担导演、架构、审读、局修和审计，Neon 处理复杂状态提取和卷级冲突。全部模型走 FeelFish 积分，作者在本机批准正式设定。
 
 第一次使用可以把仓库或解压后的安装包交给桌面 Agent，请它按 [安装与首次检查](AGENTS.md) 操作。
 
 ## 导入 FeelFish
 
-1. 从仓库根目录运行 `node scripts/build-novelos-pro.mjs <新目录>`，导入生成的项目文件夹。选择自定义方案，确认总导演和两条可选的主笔路由。
-2. 在模型菜单核对 Carbon、Neon、Opus 5.5 和 Sonnet 5.5。全部岗位共用 FeelFish Cloud，无需第三方接口或密钥。
+1. 从仓库根目录运行 `node scripts/build-novelos-pro.mjs <新目录>`。要将这个项目的正文模型固定为 Opus，在目录后加 `--writer=opus`。导入生成的项目文件夹。
+2. 选择自定义方案，核对「总导演」为主智能体、「正文主笔」只有一个，且显示模型与 `doctor` 的 `writerModel` 一致。全部岗位用 FeelFish Cloud。
 3. 确定性检查在本机运行。Node.js 22 可直接调用包内的 11 个 Pro 工具；支持工具直调的宿主也可按 `mcp-config.template.json` 接入同一个 stdio 服务。用 `NOVELOS_PRO_VAULT` 指向项目外已有的私有 Canon 目录。
 
 FeelFish 导入文件给出目标模型和默认思考档。安装后需用脱敏回执核对实际模型、档位和输出预算。用 FeelFish 的执行过程核对子智能体调用；本机 MCP 回执单独保存在私有工作区。客户端只显示开关时，保留思考档待核验。
@@ -44,8 +44,7 @@ FeelFish 的「章节内容总字数」用于查看当前项目进度。日常�
 | 岗位 | 模型 | 默认思考目标 | 建议输出预算 |
 |---|---|---|---:|
 | 总导演 | Claude Sonnet 5.5 | Low，关键章 Medium | 4,096 |
-| 默认正文主笔 | Gemini 4 Carbon | Medium | 12,288 |
-| 可选正文主笔 | Claude Opus 5.5 | Medium | 12,288 |
+| 正文主笔 | Gemini 4 Carbon 默认，构建可选 Claude Opus 5.5 | Medium | 12,288 |
 | 创作辅助 | Claude Opus 5.5 | Medium | 4,096 |
 | 场景架构 | Claude Sonnet 5.5 | Medium | 4,096 |
 | 独立读者 | Claude Sonnet 5.5 | Medium | 4,096 |
@@ -54,7 +53,7 @@ FeelFish 的「章节内容总字数」用于查看当前项目进度。日常�
 | 卷级复核 | Gemini 4 Neon | Medium，按跨章冲突触发 | 6,144 |
 | 书稿与状态管理员 | Gemini 4 Neon | Low，仅对复杂状态变化触发 | 2,048 |
 
-同一卷尽量使用同一主笔和已认可的声线样张。在章前 `plan.writerModel` 或剧本 `unit.writerModel` 里填 `OPUS` 可改选 Opus，缺省为 `CARBON`。两位主笔共用同一个写作技能，工具每轮只返回一个 `dispatch.writer`。需要更换原稿主笔时，由作者确认并从新的 run 起稿。
+项目固定主笔模型。导演只调用 `dispatch.writer` 指定的 `novelos-pro-gemini`，Carbon 和 Opus 构建共用这个岗位 ID。章包交接绑定预期模型，有真实回执时核对模型，漂移会阻断审稿。更换主笔时，使用对应预设的独立项目和新 run，保留原稿。1.16.x 双岗位版本升级时单独导入新目录。旧稿可继续读取，未完成的旧 Opus 派单需重新准备。
 
 默认省略温度和其他采样参数。FeelFish 导入配置给每个岗位设一个默认思考档。需要切换档位时使用客户端支持的设置，实际档位和预算以上游回执为准。
 
@@ -67,7 +66,7 @@ FeelFish 的「章节内容总字数」用于查看当前项目进度。日常�
 
 FeelFish 通用控件不能证明某个模型支持调温或上游收到了指定思考档。方案导入文件统一省略温度。生成配置中的思考档是目标，不能取得真实回执时保持待核验。
 
-10 个岗位共享 9 份技能。导演使用调度和卷规划，卷级复核员使用卷规划和连续性，其余岗位各一项。同一个正文技能由打包脚本内嵌给两位主笔。创作辅助、盲读与局部编辑也各用一份内嵌技能。参见 [FeelFish 技能指南](https://www.feelfish.com/zh/docs/build-skills-for-novel)、[Google 思考档位](https://aistudio.google.com/docs/thinking) 和 [Anthropic 思考档位](https://platform.claude.com/docs/en/build-with-claude/effort)。
+9 个岗位共享 9 份技能。导演使用调度和卷规划，卷级复核员使用卷规划和连续性，其余岗位各一项。唯一的主笔使用内嵌正文技能。人物选择顾问只交提纲，Opus 已当主笔时跳过此岗位。参见 [FeelFish 技能指南](https://www.feelfish.com/zh/docs/build-skills-for-novel)、[Google 思考档位](https://aistudio.google.com/docs/thinking) 和 [Anthropic 思考档位](https://platform.claude.com/docs/en/build-with-claude/effort)。
 
 ## 从卷纲到下一章
 

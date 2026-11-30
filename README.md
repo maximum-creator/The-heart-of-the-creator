@@ -102,6 +102,6 @@ MIT License。你可以使用、修改和分发，但模型服务、FeelFish 及
 
 ## NovelOS Pro
 
-[NovelOS Pro 1.16.1](pro/README.md) 是独立的本地长篇连载与剧本方案。提供 Carbon 与 Opus 主笔选择、群像章包、逐轮返工和作者终审。
+[NovelOS Pro 1.17.0](pro/README.md) 是独立的本地长篇连载与剧本方案。每个项目只启用一个正文岗位，提供群像章包、逐轮返工和作者终审。
 
 用 `node scripts/build-novelos-pro.mjs <尚不存在的本地目录>` 生成可导入 FeelFish 的独立项目。

@@ -22,7 +22,7 @@ node NovelOS/tools/pro/run.mjs audit "D:/NovelOS/private-canon" "D:/NovelOS/loca
 
 首次准备可从 `chapter-plan.example.json` 取章务字段，从 `chapter-handoff.example.json` 取 `brief` 和 `dueDecisions`。稿件和设定核查材料留在本机。主笔只收返回的 `packet`，审稿交当次候选与它使用的证据。
 
-开写前可在 `plan.writerModel` 填 `OPUS`，省略时使用 `CARBON`。只派 `dispatch.writer` 返回的岗位，已有运行继续用记录内的主笔。作者决定换主笔时重新准备新的 runId，两次原稿分别保留。
+项目构建时固定主笔模型。计划可省略 `plan.writerModel`，填写时只能用它确认当前预设。只派 `dispatch.writer`，并核对 `dispatch.writerModel`。已抓取原稿时，重跑 `prepare` 返回 `RAW_ALREADY_CAPTURED`，继续读稿。作者决定换主笔时使用新预设和新 runId，旧稿保留。
 
 中断后先用 `status` 找回已保存的凭据，或用相同输入重跑同一个步骤。原稿按 runId 只保存一次。章节基准改变时重新计划并使用新的 runId。晚到的正式结束回执使原先的审阅凭据失效，重新运行 `draft` 后再提交相符的报告。
 

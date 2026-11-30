@@ -116,4 +116,4 @@ See [Contributing](CONTRIBUTING.md), the [changelog](CHANGELOG.md), and the [min
 
 ## NovelOS Pro
 
-[NovelOS Pro 1.16.1](pro/README.md) is a separate local FeelFish setup for serial fiction and scripts. It supports a choice of Carbon or Opus as lead writer, optional ensemble scene briefs, multi-round rework, and author-selected approvals.
+[NovelOS Pro 1.17.0](pro/README.md) is a separate local FeelFish setup for serial fiction and scripts. Each project exposes one writing role with a fixed Carbon or Opus preset.

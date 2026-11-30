@@ -6,6 +6,7 @@ import {
   saveQualityReview, saveRaw, saveReworkVersion, verifyChapterDelivery, workflowRecord,
 } from './canon.mjs';
 import { planChapter } from './dispatch.mjs';
+import { configuredWriterModel, writerId, writerModels } from './writer-route.mjs';
 import { applyAuthorRework, planAuthorRework } from './rework.mjs';
 
 const digest = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -31,8 +32,11 @@ function currentRun(root, input) {
 
 function writerTask(record, reused) {
   const { plan, prepared } = record.payload;
+  const expected = prepared.handoff.writerModel ?? writerModels.CARBON;
+  need(plan.dispatch.writer === writerId && configuredWriterModel() === expected,
+    'WRITER_CONFIGURATION_MISMATCH: resume with the original project writer or begin a new run.');
   return { decision: 'READY_TO_WRITE', bookId: record.bookId, runId: record.runId, runSha256: record.sha256,
-    reused, dispatch: plan.dispatch, packet: prepared.packet, packetSha256: prepared.packetSha256,
+    reused, dispatch: { ...plan.dispatch, writerModel: expected }, packet: prepared.packet, packetSha256: prepared.packetSha256,
     handoffSha256: prepared.handoffSha256, ...(prepared.handoff.lengthTarget && { lengthTarget: prepared.handoff.lengthTarget }) };
 }
 
@@ -44,6 +48,8 @@ export function prepareRun(root, input) {
   if (existing) {
     need(existing.payload.requestSha256 === requestSha256, 'Run is already bound to different chapter inputs');
     need(sameBaseline(root, existing.payload.prepared.handoff), 'Stale run baseline; refresh the chapter plan');
+    const capture = workflowRecord(root, input, 'capture');
+    if (capture) return { decision: 'RAW_ALREADY_CAPTURED', runSha256: existing.sha256, rawSha256: capture.payload.rawSha256 };
     return writerTask(existing, true);
   }
   const planned = planChapter(root, { ...chapterPlan, bookId });
@@ -57,7 +63,7 @@ export function prepareRun(root, input) {
   if (!brief) return { decision: 'BRIEF_REQUIRED', planSha256, plan: planned };
   const prepared = prepareChapter(root, { bookId, chapter: planned.chapter, parentVersion: planned.parentVersion,
     brief, factKeys: chapterPlan.requiredFactKeys, dueDecisions, requiresReading: planned.requiresReading,
-    sceneMode: chapterPlan.sceneMode, castActions, lengthTarget });
+    sceneMode: chapterPlan.sceneMode, castActions, lengthTarget, writerModel: planned.dispatch.writerModel });
   const record = workflowRecord(root, input, 'prepare', { requestSha256, plan: planned, prepared, preDraftRefs });
   need(sameBaseline(root, prepared.handoff), 'Canon advanced while preparing this run');
   return writerTask(record, false);
