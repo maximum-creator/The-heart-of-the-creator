@@ -23,7 +23,7 @@
 
 可带最多十个 `activeThreads`。返回的 `suggestedEvidence` 包含活跃线和已到期的开放承诺，按兑现章排序。查看 `dueCount` 和 `omittedSuggestions`，有取证遗漏时缩小到故事线或点名所需事实。到期项进入关键章路径，导演决定本章兑现、延后或请求作者裁决。
 
-- 单一正文岗位的模型由项目固定。章务按 `dispatch.writer` 派单。只有 Carbon 预设遇到 `creative_difficulty` 才启用 Opus 人物选择顾问，交提纲后由正文岗位执笔。
+- 正文岗位的模型在项目内固定。`creative_difficulty` 只有在没有待拆场的结构问题时才派副写，副写与主笔复用同一组人物和世界规则。主笔在拿到融合后的短章包及 `DISPATCH_GRANTED` 后执笔。
 - `viewpoint_change`、`relationship_turn`、`foreshadow_payoff` 或 `timeline_jump` 进入关键章路径。`volume_end` 保留独立盲读和连续性审计。只有 `cross_chapter_replan` 或 `unresolved_conflict` 才加 Neon 卷级复核。导演先处理复核未决项，再交已选主笔。
 - `sample_review` 增加 Sonnet 独立盲读。作者批准后再走下一章，MCP 返回的前章尾段按原样传入 `previousTail`。
 

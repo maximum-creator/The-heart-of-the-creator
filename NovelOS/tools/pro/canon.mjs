@@ -45,10 +45,11 @@ function append(file, value) {
   }
 }
 function writeOnce(file, value) {
-  try { append(file, value); }
+  try { append(file, value); return true; }
   catch (error) {
     if (error.code !== 'EEXIST') throw error;
     need(json(read(file)) === json(value), 'Run already exists with different evidence');
+    return false;
   }
 }
 const chapterFile = (dir, chapter) => path.join(dir, String(chapter).padStart(8, '0') + '.json');
@@ -172,15 +173,15 @@ export function readSavedCandidate(root, { bookId, runId, candidateSha256 }) {
 }
 
 export function workflowRecord(root, { bookId, runId }, step, payload) {
-  need(/^(prepare|capture|(?:edit|draft)-[a-f0-9]{64})$/u.test(step), 'Invalid local workflow step');
+  need(/^(prepare|dispatch|capture|(?:task|edit|draft)-[a-f0-9]{64})$/u.test(step), 'Invalid local workflow step');
   const book = bookRoot(root, bookId, payload !== undefined);
   const dir = runDirectory(book, runId, '.workflow', payload !== undefined);
   const file = path.join(dir, step + '.json');
   if (payload !== undefined) {
     const body = { schema: 1, bookId, runId, step, payload };
     const record = { ...body, sha256: digest(json(body)) };
-    writeOnce(file, record);
-    return record;
+    const created = writeOnce(file, record);
+    return { ...record, created };
   }
   if (!fs.existsSync(file)) return null;
   const { sha256, ...body } = read(file);
@@ -216,6 +217,7 @@ export function readChapterContext(root, bookId, keys = [], activeThreads = []) 
     .sort((a, b) => a.fact.thread.dueChapter - b.fact.thread.dueChapter || a.fact.chapter - b.fact.chapter || a.key.localeCompare(b.key));
   const suggestions = relevant.filter(({ key }) => !Object.hasOwn(facts, key));
   return { bookId, chapter: head.chapter, version: head.version, facts,
+    ...(head.designSha256 && { designSha256: head.designSha256 }),
     missing: unique.filter((key) => !Object.hasOwn(facts, key)), previousTail: previousTail(head),
     dueCount: relevant.filter(({ due }) => due).length,
     dueKeys: dueKeys(head),
@@ -223,7 +225,7 @@ export function readChapterContext(root, bookId, keys = [], activeThreads = []) 
 }
 
 function compileHandoff(base, input) {
-  const { chapter, parentVersion, brief, factKeys, dueDecisions, requiresReading, lengthTarget, writerModel } = input;
+  const { chapter, parentVersion, brief, factKeys, dueDecisions, requiresReading, lengthTarget, writerModel, designSha256 } = input;
   need(base.bookId === input.bookId && chapter === base.chapter + 1 && parentVersion === base.version, 'Stale chapter handoff');
   need(brief && typeof brief === 'object' && !Array.isArray(brief)
     && !['previousTail', 'hardFacts', 'duePayoffs', 'castActions'].some((key) => Object.hasOwn(brief, key)),
@@ -231,6 +233,8 @@ function compileHandoff(base, input) {
   need(validFactKeys(factKeys, 10) && new Set(factKeys).size === factKeys.length, 'Invalid handoff fact keys');
   need(requiresReading === undefined || typeof requiresReading === 'boolean', 'Invalid independent reading requirement');
   need(writerModel === undefined || allowedWriterModels.includes(writerModel), 'Invalid chapter handoff writer model');
+  need(designSha256 === undefined || (typeof designSha256 === 'string' && hex.test(designSha256)), 'Invalid design version hash');
+  need(!base.designSha256 || designSha256, 'Supply the approved volume design for this chapter');
   if (lengthTarget !== undefined) {
     need(lengthTarget && typeof lengthTarget === 'object' && !Array.isArray(lengthTarget)
       && Object.keys(lengthTarget).length === 3 && ['han', 'visible'].includes(lengthTarget.metric)
@@ -262,6 +266,7 @@ function compileHandoff(base, input) {
   const handoff = { bookId: base.bookId, chapter, parentVersion, brief: normalizedBrief, factKeys: keys, dueDecisions: decisions,
     ...(requiresReading !== undefined && { requiresReading }), ...(castActions && { sceneMode: 'ENSEMBLE', castActions }),
     ...(writerModel !== undefined && { writerModel }),
+    ...(designSha256 !== undefined && { designSha256 }),
     ...(lengthTarget !== undefined && { lengthTarget: { metric: lengthTarget.metric, min: lengthTarget.min, max: lengthTarget.max } }) };
   const handoffSha256 = digest(json({ handoff, packetSha256: packetResult.packetSha256, evidence }));
   return { handoff, handoffSha256, packet: packetResult.packet, packetSha256: packetResult.packetSha256, evidence };
@@ -624,6 +629,7 @@ export function approveCanon(root, { bookId, runId, candidateSha256, authorRef, 
   const body = { bookId, chapter: candidate.chapter, parentVersion: base.version,
     runId, packetSha256: checked.packetSha256, rawSha256: checked.rawSha256, finalSha256: checked.finalSha256,
     changesSha256: checked.changesSha256, candidateSha256, audit: candidate.audit, qualitySha256: checked.qualitySha256,
+    ...(candidate.handoff?.designSha256 && { designSha256: candidate.handoff.designSha256 }),
     ...(selectionSha256 && { selectionSha256, parentCandidateSha256: candidate.parentCandidateSha256 ?? null }),
     ...(checked.dependencies && { dependencies: checked.dependencies, evidenceSha256: checked.evidenceSha256 }),
     ...(checked.handoffSha256 && { handoffSha256: checked.handoffSha256, receiptSha256: checked.receiptSha256,

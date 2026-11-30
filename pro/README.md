@@ -1,6 +1,6 @@
-# NovelOS Pro 1.17.0 · 长篇连载与剧本方案
+# NovelOS Pro 1.18.0 · 长篇连载与剧本方案
 
-独立于 NovelOS 标准版的 FeelFish 方案。每个项目只有一个正文岗位，默认 Carbon，构建时可固定为 Opus 5.5。Sonnet 承担导演、架构、审读、局修和审计，Neon 处理复杂状态提取和卷级冲突。全部模型走 FeelFish 积分，作者在本机批准正式设定。
+每个项目只有一个正文岗位和一个副写岗位。默认 Carbon 主写、Opus 5.5 副写，`--writer=opus` 交换两岗位的模型。Sonnet 总导演根据同一份批准材料分派，主笔交正文，副写解决卡点。全部模型走 FeelFish 积分，作者在本机批准正式设定。
 
 第一次使用可以把仓库或解压后的安装包交给桌面 Agent，请它按 [安装与首次检查](AGENTS.md) 操作。
 
@@ -45,7 +45,7 @@ FeelFish 的「章节内容总字数」用于查看当前项目进度。日常�
 |---|---|---|---:|
 | 总导演 | Claude Sonnet 5.5 | Low，关键章 Medium | 4,096 |
 | 正文主笔 | Gemini 4 Carbon 默认，构建可选 Claude Opus 5.5 | Medium | 12,288 |
-| 创作辅助 | Claude Opus 5.5 | Medium | 4,096 |
+| 副写 | 默认 Claude Opus 5.5，Opus 主写时由 Carbon 接手 | Low | 1,536 |
 | 场景架构 | Claude Sonnet 5.5 | Medium | 4,096 |
 | 独立读者 | Claude Sonnet 5.5 | Medium | 4,096 |
 | 局部编辑 | Claude Sonnet 5.5 | Low | 4,096 |
@@ -66,21 +66,31 @@ FeelFish 的「章节内容总字数」用于查看当前项目进度。日常�
 
 FeelFish 通用控件不能证明某个模型支持调温或上游收到了指定思考档。方案导入文件统一省略温度。生成配置中的思考档是目标，不能取得真实回执时保持待核验。
 
-9 个岗位共享 9 份技能。导演使用调度和卷规划，卷级复核员使用卷规划和连续性，其余岗位各一项。唯一的主笔使用内嵌正文技能。人物选择顾问只交提纲，Opus 已当主笔时跳过此岗位。参见 [FeelFish 技能指南](https://www.feelfish.com/zh/docs/build-skills-for-novel)、[Google 思考档位](https://aistudio.google.com/docs/thinking) 和 [Anthropic 思考档位](https://platform.claude.com/docs/en/build-with-claude/effort)。
+9 个岗位共享 9 份技能。导演使用调度和卷规划，卷级复核员使用卷规划和连续性，其余岗位各一项。主笔、副写、独立读者和编辑各有一份内嵌技能。参见 [FeelFish 技能指南](https://www.feelfish.com/zh/docs/build-skills-for-novel)、[Google 思考档位](https://aistudio.google.com/docs/thinking) 和 [Anthropic 思考档位](https://platform.claude.com/docs/en/build-with-claude/effort)。
+
+| 具名权限岗位 | MCP 工具 | 使用时机 |
+|---|---|---|
+| 场景架构 | `novelos_pro_evaluate_work` | 检查定位、卷设计或剧本工作单缺项 |
+| 连续性审计 | `novelos_pro_plan_chapter` | 现有交接缺关键出处，补查具名事实 |
+| 卷级复核 | `novelos_pro_review_impact` | 拟改已批准旧稿，查受影响章节 |
+
+已有同版回执时直接复用。格式、编译、字数、锁段、差异和派单占用默认走宿主直调。导入后核对子智能体能否看到上述具名权限。宿主未暴露时，用同名 CLI 直调并交回结果。
 
 ## 从卷纲到下一章
 
 网文、竖屏短剧、长剧和漫剧可共用故事线，按各自媒体条件调度和验收。小说继续用批准章包及正式设定流程，剧本走分集、场次或分镜检查。交付可用本地 MCP 或 CLI 预检，正式终审使用真实读者反馈、桌读或分镜复核。参见 [作品立项与交付验收](templates/work-readiness.md)。
 
-卷前立项可按平台、读者、作品阶段、日期和样本筛分进门及追读证据。群像章节可把二至五位关键人物的筹码、知情范围、行动和后果写进已核准章包。普通章沿用短章包，沿用既有岗位与 Skills。参见 [立项判断](templates/work-readiness.md) 和 [群像交接](templates/longform-handoff.md)。
+卷前用同平台、同读者、同作品阶段的材料比较题材，把点击和追读分开。再确定本卷读者承诺、世界规则的条件与代价、人物目标及底线。首章要求作者确认版本。每章只带为当前冲突选取的一至两条规则和人物卡。群像章再交二至五位角色的行动与彼此后果。参见 [立项与卷设计](templates/work-readiness.md) 和 [群像交接](templates/longform-handoff.md)。
 
 作者可以在同一写作运行的任一已存改稿上再点段，保留各轮前后差异、失败稿和复审。整场或跨章问题先返到对应岗位。终审选择以候选哈希和当前选择凭据为准。参见 [作者点段返工](templates/author-rework.md)。
 
 - FAST 复用批准卷卡，本机按需取证，选定主笔单稿，Sonnet 审计本章。前三章和抽检章加 Sonnet 盲读。
-- STANDARD 在关系转折、换视角、时间跳跃或伏笔兑现时按调度单增加架构和独立盲读。常规卷末保留盲读和连续性审计。Carbon 当主笔且有具体创作难点时，才派 Opus 辅助。
+- STANDARD 在关系转折、换视角、时间跳跃或伏笔兑现时增加场景架构和独立盲读。场景结构已成立而人物选择或情绪转折卡住时，只派副写解这一处。两个岗位不重复做同一次场景准备。
 - DEEP 只在跨章重排或未解决的跨章硬冲突时加 Neon 卷级复核。另开会话，只交相关证据和冲突问题。仍未决的事项交作者裁决。
 
 只有终稿的持久变化需要合读多处证据时，才启用 `onStateChange` 指定的 Neon 岗位。已有简单差量或无变化时，直接由 Sonnet 与相关证据核对。作者确认正式状态。同一基准和输入可复用已有工具和复核回执。
+
+本机章节运行对计划内前置岗位和主笔分别发一次派单凭据。副写只交三项各最多 125 字符的要点，主笔只收最多 3,600 字符的章包。盲读按原句找出戏原因，局修只改锁定段。两轮仍有同一问题便回导演。建议预算与 FeelFish 实际扣分分开记录。绕过本机流程的客户端对话不受本机派单计数约束。
 
 MCP 只读取授权 vault 里最新批准的快照，按事实键返回值、来源章节、原文引句和稿件哈希。缺事实或基准版本漂移时停止写手交接。跨章风险由导演从卷纲中提取，调度工具负责按规则分流。同一基准、同一输入的工具结果可直接复用。涉及模型判断的实际分派及积分结算由 FeelFish 执行。
 

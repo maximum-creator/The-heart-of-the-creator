@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { configuredWriterModel, writerId, writerModels } from './writer-route.mjs';
+import { configuredWriterModel, deputyId, deputyModelFor, writerId, writerModels } from './writer-route.mjs';
 import { assessPositioning } from './story-prep.mjs';
+import { inspectStoryDesign, selectStoryDesign } from './story-design.mjs';
 
 const hash = (data) => createHash('sha256').update(data).digest('hex');
 const text = (value, max = 500) => typeof value === 'string' && Boolean(value.trim()) && value.length <= max;
@@ -91,22 +92,27 @@ function schedule(risks, projectWriter) {
     director: 'novelos-pro-director', tools: 'LOCAL_MCP', writer: writerId, writerModel: projectWriter,
     beforeDraft: [
       ...(deep ? ['novelos-pro-arbiter'] : []),
-      ...(needsCreativeSupport && projectWriter === writerModels.CARBON ? ['novelos-pro-opus'] : []),
       ...(needsSceneDesign ? ['novelos-pro-dramaturg'] : []),
+      ...(needsCreativeSupport && !needsSceneDesign ? [deputyId] : []),
     ],
     afterDraft: [
       ...(needsSceneDesign || needsCreativeSupport || risks.includes('sample_review') ? ['novelos-pro-reader'] : []),
       'novelos-pro-continuity',
     ],
     onStateChange: 'novelos-pro-curator',
+    ...(needsCreativeSupport && !needsSceneDesign && { deputyModel: deputyModelFor(projectWriter) }),
     localEdit: 'novelos-pro-editor', approval: 'AUTHOR',
   };
 }
 
 export function evaluateWorkReadiness(input = {}) {
-  const { format, phase, story, unit, review, artifact } = input;
+  const { format, phase, story, unit, review, artifact, design } = input;
   const profile = Object.hasOwn(workProfiles, format) ? workProfiles[format] : null;
   if (!profile) return { decision: 'UNKNOWN_FORMAT', supportedFormats: Object.keys(workProfiles) };
+  if (phase === 'DESIGN') {
+    const { decision, designSha256, missing } = inspectStoryDesign(design);
+    return { decision, ...(designSha256 && { designSha256 }), ...(missing && { missing }) };
+  }
   if (phase !== undefined && phase !== 'POSITIONING') return { decision: 'UNKNOWN_PHASE', format };
   if (phase === 'POSITIONING') {
     const missing = validateAudience(story?.audience);
@@ -119,6 +125,9 @@ export function evaluateWorkReadiness(input = {}) {
   }
   const missing = validatePlan(story, unit, profile);
   if (missing.length) return { decision: 'RETURN_TO_DEVELOPMENT', format, missing, owner: 'novelos-pro-director' };
+  if (unit.startOfVolume === true && unit.authorDesign === undefined) return { decision: 'DESIGN_APPROVAL_REQUIRED', format };
+  const focus = unit.authorDesign === undefined ? undefined : selectStoryDesign(unit.authorDesign, story.workId);
+  if (focus && focus.decision !== 'DESIGN_FOCUS_READY') return { ...focus, format };
   const projectWriter = configuredWriterModel();
   if (unit.writerModel !== undefined && writerModels[unit.writerModel] !== projectWriter) {
     return { decision: 'WRITER_CONFIGURATION_MISMATCH', format, writerModel: projectWriter };
@@ -132,7 +141,8 @@ export function evaluateWorkReadiness(input = {}) {
     ...(projectWriter !== writerModels.CARBON && { writerModel: projectWriter }) }));
   const result = {
     format, storyPlanSha256, workPlanSha256,
-    order: { format, unit, audience: { segment: story.audience.segment, promise: story.audience.promise },
+    order: { format, unit: Object.fromEntries(Object.entries(unit).filter(([key]) => key !== 'authorDesign')),
+      ...(focus && { designFocus: focus }), audience: { segment: story.audience.segment, promise: story.audience.promise },
       delivery: profile.delivery, reviewChecks: profile.checks, dispatch: schedule(unit.risks, projectWriter) },
     marketBasis: positioning.basis, positioningEvidence: positioning,
   };

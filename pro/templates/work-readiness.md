@@ -21,6 +21,12 @@ node NovelOS/tools/pro/work-readiness.mjs <终审文件.json> <本地成稿.txt>
 
 四段依次为 `SETUP`、`CHOICE`、`PAYOFF`、`HANDOFF`。每段给递增的 `position`、`sourceRef` 和可观察的 `change`；从第二段起用 `because` 说明前一段怎样造成下一段。选择段同时给 `choice` 与 `cost`，承接段给 `openQuestion`。已有文本和计划中的章节都可引用，标明各自来源。缺完整卷纲时保留缺项。
 
+## 卷设计
+
+复制 [卷设计示例](story-design.example.json)，用 `phase: DESIGN` 核对读者承诺、卷末变化、兑现、世界规则和核心人物。规则要能推出场景中的限制和代价。人物要能从目标、筹码、底线和误判推出行动，声线用一句具体习惯。工具校验缺项并返回 `designSha256`，设计质量由导演和作者确认。
+
+新剧本或新卷在 `unit.startOfVolume` 标记 true。将相同 `design`、作者提供的 `approval: { designSha256, authorRef }` 和 `focus: { rules, characters }` 写入 `unit.authorDesign`。每项选择一至两个卡片 ID。小说的 `prepare` 用同样的 `authorDesign` 结构。已有作品可先验证和迁移现有设定，后续章按本次冲突选取卡片。工作单只交选中的设定。
+
 ## 四种工作单
 
 每个 `unit` 给 `id`、`objective`、`change`、`risks`。风险取 `creative_difficulty`、`cross_unit_conflict`、`payoff`、`sample_review`、`scene_design`。第一次适配剧本或需要重新拆场时用 `scene_design`，已有场次计划的常规工作可沿用。剧本三类另注明 `productionLimit`，竖屏集给 `maxSeconds`。开工前在 `unit.acceptance` 记录 `minParticipants`、`minContinueRate` 和 `maxReworkMinutes`。阈值属于工作单版本，事后调整需重新评估。工具只形成调度单；派发用 FeelFish 总导演，章包、逐字稿、局部修订与 Canon 继续用原有工具。
@@ -32,7 +38,7 @@ node NovelOS/tools/pro/work-readiness.mjs <终审文件.json> <本地成稿.txt>
 | `LONG_DRAMA` | 可见行动、场次变化、主支线承接和制作 | 目标观众反馈及桌读 |
 | `COMIC_DRAMA` | 画面可读、分镜推进、画面声线分工和资产 | 目标观众反馈及分镜复核 |
 
-主笔模型由项目固定，工作单使用唯一正文岗位。若填写 `unit.writerModel`，其值须与当前预设一致。Carbon 遇到明确创作难点才派 Opus 提纲顾问。拆场交 Sonnet，跨集或跨场组硬冲突交 Neon 卷级复核。完成草案后做连续性审计，按风险加盲读和局修。需要合读多处证据才能登记状态变化时，才调用 `onStateChange` 指定的 Neon。工作单的 `dispatch` 列出岗位 ID，`tools: LOCAL_MCP` 表示本机直调。成稿和评审绑定工作单与成品版本。
+主笔与副写各有一个固定岗位。默认 Carbon 主写、Opus 副写，可按项目交换。要拆场时由 Sonnet 统一处理结构和人物选择，结构已定而有一个明确创作卡点时才派副写。跨集硬冲突由 Neon 复核。工作单的 `dispatch` 列出岗位 ID。完成草案后做连续性审计，按风险加盲读和局修。需要合读多处证据才能登记状态变化时，才调用 `onStateChange` 指定的 Neon。成稿和评审分别绑定工作单和成品版本。
 
 ## 终审
 

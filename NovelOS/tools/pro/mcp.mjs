@@ -10,15 +10,15 @@ import { evaluateWorkReadiness } from './work-readiness.mjs';
 import { planAuthorRework, checkAuthorRework } from './rework.mjs';
 import { configuredWriterModel } from './writer-route.mjs';
 
-const version = '1.17.0';
+const version = '1.18.0';
 const str = { type: 'string' };
 const object = { type: 'object' };
 const props = (properties, required) => ({ type: 'object', properties, required, additionalProperties: false });
 const tools = [
   ['novelos_pro_evaluate_work', 'Review early positioning or route a novel or script work order and check its review evidence.', props({
-    format: { enum: ['NOVEL', 'VERTICAL_DRAMA', 'LONG_DRAMA', 'COMIC_DRAMA'] }, phase: { enum: ['POSITIONING'] },
-    story: object, unit: object, review: object, artifact: str,
-  }, ['format', 'story']), evaluateWorkReadiness],
+    format: { enum: ['NOVEL', 'VERTICAL_DRAMA', 'LONG_DRAMA', 'COMIC_DRAMA'] }, phase: { enum: ['POSITIONING', 'DESIGN'] },
+    story: object, unit: object, review: object, artifact: str, design: object,
+  }, ['format']), evaluateWorkReadiness],
   ['novelos_pro_plan_chapter', 'Plan one chapter with approved evidence, relevant story threads and due payoffs.', chapterPlanSchema,
     (args) => planChapter(process.env.NOVELOS_PRO_VAULT, args)],
   ['novelos_pro_prepare_chapter', 'Compile the writer packet from approved facts and explicit decisions for all due threads.', props({

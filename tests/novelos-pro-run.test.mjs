@@ -10,8 +10,15 @@ import {
   approveCanon, readCanon, readReworkHistory, readSavedRaw, saveDeliveryReceipt, selectReworkVersion,
 } from '../NovelOS/tools/pro/canon.mjs';
 import { rollbackAuthorRework } from '../NovelOS/tools/pro/rework.mjs';
+import { inspectStoryDesign } from '../NovelOS/tools/pro/story-design.mjs';
 
 const load = async (name) => JSON.parse(await readFile(new URL('../pro/' + name, import.meta.url), 'utf8'));
+async function authorDesignFor(bookId) {
+  const { design } = await load('templates/story-design.example.json');
+  design.bookId = bookId;
+  return { design, approval: { designSha256: inspectStoryDesign(design).designSha256, authorRef: 'offline fixture' },
+    focus: { rules: ['public-promise'], characters: ['song-zhi'] } };
+}
 
 test('packaged run resumes the same chapter, locks two reworks and requires the active author selection', async (t) => {
   const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'novelos-local-run-'));
@@ -37,20 +44,36 @@ test('packaged run resumes the same chapter, locks two reworks and requires the 
   };
   const { bookId, runId, raw, changes } = example;
   const base = { bookId, runId, plan: { chapter: 1, parentVersion: 'GENESIS', requiredFactKeys: [], risks: [] },
-    brief: handoff.brief, dueDecisions: [], lengthTarget: { metric: 'han', min: 1000, max: 2000 } };
+    brief: handoff.brief, dueDecisions: [], lengthTarget: { metric: 'han', min: 1000, max: 2000 },
+    authorDesign: await authorDesignFor(bookId) };
+  assert.equal(call('prepare', { ...base, authorDesign: undefined }).decision, 'DESIGN_APPROVAL_REQUIRED');
+  const changedDesign = structuredClone(base.authorDesign);
+  changedDesign.design.rules[0].cost = '更改后应重新批准';
+  assert.equal(call('prepare', { ...base, authorDesign: changedDesign }).decision, 'DESIGN_APPROVAL_REQUIRED');
   const decision = call('prepare', { ...base, brief: undefined });
   assert.equal(decision.decision, 'BRIEF_REQUIRED');
   const gated = { ...base, runId: 'gated', plan: { ...base.plan, risks: ['creative_difficulty'] } };
   const hold = call('prepare', gated);
   assert.deepEqual(hold.pending, ['novelos-pro-opus']);
-  const preDraftRefs = (planSha256) => ({ 'novelos-pro-opus': { planSha256, decision: 'PASS', evidenceRef: 'off-line review' } });
+  assert.equal(call('claim', { ...gated, preDraftRole: 'novelos-pro-dramaturg' }).decision, 'PRE_DRAFT_NOT_NEXT');
+  const deputyClaim = { ...gated, preDraftRole: 'novelos-pro-opus' };
+  assert.equal(call('claim', deputyClaim).decision, 'PRE_DRAFT_GRANTED');
+  assert.equal(call('claim', deputyClaim).decision, 'DISPATCH_ALREADY_RESERVED');
+  const preDraftRefs = (planSha256, note = { question: '卡点', suggestion: '选择', tradeoff: '代价' }) => ({
+    'novelos-pro-opus': { planSha256, decision: 'PASS', evidenceRef: 'off-line review', note },
+  });
   assert.equal(call('prepare', { ...gated, preDraftRefs: preDraftRefs('0'.repeat(64)) }).decision,
+    'PRE_DRAFT_REVIEW_REQUIRED');
+  assert.equal(call('prepare', { ...gated, runId: 'another-chapter-run', preDraftRefs: preDraftRefs(hold.planSha256) }).decision,
     'PRE_DRAFT_REVIEW_REQUIRED');
   assert.equal(call('prepare', { ...gated, preDraftRefs: preDraftRefs(hold.planSha256) }).decision, 'READY_TO_WRITE');
   const prepared = call('prepare', base);
   assert.equal(prepared.decision, 'READY_TO_WRITE');
   assert.equal(prepared.dispatch.writer, 'novelos-pro-gemini');
   assert.equal(prepared.dispatch.writerModel, 'feelfish/gemini-4-carbon');
+  assert.ok(prepared.packet.voiceNotes.some((note) => note.includes(base.authorDesign.design.characters[0].voice)));
+  assert.ok(prepared.packet.designConstraints.some((note) => note.includes(base.authorDesign.design.rules[0].cost)));
+  fails('prepare', { ...base, runId: 'malformed-brief', brief: { ...base.brief, voiceNotes: '不要按单字拆开' } }, /list for voiceNotes/);
   const opusRoot = buildPro(path.join(temporary, 'opus-project'), 'OPUS');
   const opusRunner = path.join(opusRoot, 'NovelOS/tools/pro/run.mjs');
   const scriptOrder = await load('templates/work-readiness.example.json');
@@ -63,17 +86,23 @@ test('packaged run resumes the same chapter, locks two reworks and requires the 
   const scriptDispatch = JSON.parse(scriptPlan.stdout).order.dispatch;
   assert.equal(scriptDispatch.writer, 'novelos-pro-gemini');
   assert.equal(scriptDispatch.writerModel, 'feelfish/claude-opus-5-5');
-  assert.deepEqual(scriptDispatch.beforeDraft, []);
+  assert.deepEqual(scriptDispatch.beforeDraft, ['novelos-pro-opus']);
+  assert.equal(scriptDispatch.deputyModel, 'feelfish/gemini-4-carbon');
   const opusPlan = { ...gated.plan, writerModel: 'OPUS' };
-  const opus = call('prepare', { ...gated, runId: 'opus-writer', plan: opusPlan }, opusRunner);
+  const opusArgs = { ...gated, runId: 'opus-writer', plan: opusPlan };
+  const opusHold = call('prepare', opusArgs, opusRunner);
+  assert.deepEqual(opusHold.pending, ['novelos-pro-opus']);
+  const opus = call('prepare', { ...opusArgs, preDraftRefs: preDraftRefs(opusHold.planSha256) }, opusRunner);
   assert.equal(opus.decision, 'READY_TO_WRITE');
   assert.equal(opus.dispatch.writer, 'novelos-pro-gemini');
   assert.equal(opus.dispatch.writerModel, 'feelfish/claude-opus-5-5');
-  assert.deepEqual(opus.dispatch.beforeDraft, []);
+  assert.equal(opus.dispatch.deputyModel, 'feelfish/gemini-4-carbon');
   assert.ok(opus.dispatch.afterDraft.includes('novelos-pro-reader'));
   for (const model of ['feelfish/claude-opus-5-5', 'feelfish/gemini-4-carbon']) {
     const runId = model === opus.dispatch.writerModel ? 'opus-writer' : 'opus-fallback';
-    const task = call('prepare', { ...gated, runId, plan: opusPlan }, opusRunner);
+    const runPlan = runId === opusArgs.runId ? opusHold : call('prepare', { ...opusArgs, runId }, opusRunner);
+    const task = runId === opusArgs.runId ? opus
+      : call('prepare', { ...opusArgs, runId, preDraftRefs: preDraftRefs(runPlan.planSha256) }, opusRunner);
     const context = { bookId, runId, runSha256: task.runSha256 };
     const { rawSha256 } = call('capture', { ...context, raw }, opusRunner);
     saveDeliveryReceipt(vault, { bookId, chapter: 1, runId, parentVersion: 'GENESIS', rawSha256,
@@ -91,6 +120,9 @@ test('packaged run resumes the same chapter, locks two reworks and requires the 
   fails('prepare', { ...base, lengthTarget: { ...base.lengthTarget, min: 900 } }, /different chapter inputs/);
   fails('prepare', { ...base, runId: 'invalid-length', lengthTarget: { metric: 'han', min: 2, max: 1 } }, /Invalid author chapter length/);
   const run = { bookId, runId, runSha256: prepared.runSha256 };
+  assert.equal(call('claim', run).decision, 'DISPATCH_GRANTED');
+  assert.equal(call('claim', run).decision, 'DISPATCH_ALREADY_RESERVED');
+  assert.equal(call('prepare', base).decision, 'DISPATCH_ALREADY_RESERVED');
   fails('capture', { ...run, runSha256: '0'.repeat(64), raw }, /receipt does not match/);
   fails('draft', { ...run, changes }, /Capture the exact original/);
   const captured = call('capture', { ...run, raw, finishReason: 'unknown' });
@@ -168,8 +200,15 @@ test('packaged run resumes the same chapter, locks two reworks and requires the 
   assert.equal(call('status', run).decision, 'RUN_BASELINE_CLOSED');
   const canon = readCanon(vault, bookId);
   assert.equal(canon.chapterLength.draftSha256, saved.finalSha256);
-  const next = call('prepare', { ...base, runId: 'next-chapter', brief: undefined,
-    plan: { ...base.plan, chapter: 2, parentVersion: canon.version, requiredFactKeys: [changes[0].key] } });
+  assert.equal(canon.designSha256, base.authorDesign.approval.designSha256);
+  const nextInput = { ...base, runId: 'next-chapter', brief: undefined,
+    plan: { ...base.plan, chapter: 2, parentVersion: canon.version, requiredFactKeys: [changes[0].key] } };
+  assert.equal(call('prepare', { ...nextInput, authorDesign: undefined }).decision, 'DESIGN_APPROVAL_REQUIRED');
+  changedDesign.approval.designSha256 = inspectStoryDesign(changedDesign.design).designSha256;
+  assert.equal(call('prepare', { ...nextInput, authorDesign: changedDesign }).decision, 'DESIGN_VERSION_MISMATCH');
+  assert.equal(call('prepare', { ...nextInput,
+    authorDesign: { ...changedDesign, replacesDesignSha256: canon.designSha256 } }).decision, 'BRIEF_REQUIRED');
+  const next = call('prepare', nextInput);
   assert.equal(next.plan.context.facts[changes[0].key].sourceDraftSha256, saved.finalSha256);
   assert.equal(next.plan.context.previousTail, saved.final);
 });
@@ -182,7 +221,7 @@ test('a captured receipt arriving later invalidates a pending draft until it is 
     load('canon-candidate.example.json'), load('chapter-handoff.example.json'), load('quality-review.example.json'),
   ]);
   const { bookId, chapter, runId, parentVersion, raw, changes } = example;
-  const run = script.prepareRun(vault, { bookId, runId, brief: handoff.brief, dueDecisions: [],
+  const run = script.prepareRun(vault, { bookId, runId, brief: handoff.brief, dueDecisions: [], authorDesign: await authorDesignFor(bookId),
     plan: { chapter, parentVersion, risks: [], requiredFactKeys: [] } });
   const context = { bookId, runId, runSha256: run.runSha256 };
   const { rawSha256 } = script.captureRun(vault, { ...context, raw });

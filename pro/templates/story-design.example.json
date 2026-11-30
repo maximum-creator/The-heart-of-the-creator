@@ -1,0 +1,32 @@
+{
+  "phase": "DESIGN",
+  "format": "NOVEL",
+  "design": {
+    "bookId": "example-book",
+    "volumeId": "volume-01",
+    "volume": {
+      "readerPromise": "看守约的人怎样向赖账的人讨回来",
+      "irreversibleChange": "宋枝放弃熟客的人情保护",
+      "payoff": "归还钥匙时公开说清谁许下了什么"
+    },
+    "rules": [
+      {
+        "id": "public-promise",
+        "condition": "有人在行会两名见证人面前许诺",
+        "limit": "见证只能证明原话，不能替人决定如何履行",
+        "cost": "失约的人不能再借用行会公用物件"
+      }
+    ],
+    "characters": [
+      {
+        "id": "song-zhi",
+        "name": "宋枝",
+        "goal": "收回钥匙，至少保住明天的活",
+        "leverage": "知道借物和归还的两个见证人",
+        "redLine": "不会把欠账推给伙计",
+        "blindSpot": "以为熟客再难也会保她一次",
+        "voice": "先问手头的事，难堪时少说一个称呼"
+      }
+    ]
+  }
+}

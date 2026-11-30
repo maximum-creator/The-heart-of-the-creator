@@ -100,7 +100,7 @@ test('truncated raw stays recoverable; a new chapter sees only the approved matc
   assert.deepEqual(disputedFinale.dispatch.beforeDraft, ['novelos-pro-arbiter']);
   const critical = planChapter(root, { ...request, risks: ['foreshadow_payoff', 'creative_difficulty'] });
   assert.equal(critical.mode, 'STANDARD');
-  assert.deepEqual(critical.dispatch.beforeDraft, ['novelos-pro-opus', 'novelos-pro-dramaturg']);
+  assert.deepEqual(critical.dispatch.beforeDraft, ['novelos-pro-dramaturg']);
   const replan = planChapter(root, { ...request, risks: ['cross_chapter_replan'] });
   assert.deepEqual(replan.dispatch.beforeDraft, ['novelos-pro-arbiter', 'novelos-pro-dramaturg']);
   assert.equal(replan.context.facts[c.changes[0].key].chapter, 1);

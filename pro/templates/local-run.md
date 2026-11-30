@@ -6,6 +6,7 @@
 
 ```powershell
 node NovelOS/tools/pro/run.mjs prepare "D:/NovelOS/private-canon" "D:/NovelOS/local-task/prepare.json"
+node NovelOS/tools/pro/run.mjs claim "D:/NovelOS/private-canon" "D:/NovelOS/local-task/claim.json"
 node NovelOS/tools/pro/run.mjs capture "D:/NovelOS/private-canon" "D:/NovelOS/local-task/capture.json"
 node NovelOS/tools/pro/run.mjs draft "D:/NovelOS/private-canon" "D:/NovelOS/local-task/draft.json"
 node NovelOS/tools/pro/run.mjs audit "D:/NovelOS/private-canon" "D:/NovelOS/local-task/audit.json"
@@ -14,6 +15,7 @@ node NovelOS/tools/pro/run.mjs audit "D:/NovelOS/private-canon" "D:/NovelOS/loca
 | 命令 | 交给本机的内容 | 返回 |
 |---|---|---|
 | `prepare` | `bookId`、新 `runId`、`plan`（`chapter`、`parentVersion`、`requiredFactKeys`、`risks`，可带 `activeThreads`、`sceneMode`）；再给从章务确认过的 `brief`、`dueDecisions`，需要时给 `castActions` 与 `preDraftRefs` | 没有定稿章务时先返回计划和 `planSha256`。需要前置判断时，返回待处理岗位。每份 `preDraftRefs[岗位ID]` 附 `planSha256`、`decision: PASS` 和实际审核记录的 `evidenceRef`。准备完成后返 `runSha256`、章包和调度单 |
+| `claim` | 主笔用 `bookId`、`runId`、`runSha256`。前置任务用同一准备输入加 `preDraftRole` | 主笔 `DISPATCH_GRANTED`，前置岗位 `PRE_DRAFT_GRANTED`。相同岗位重复领取或按错顺序会停住 |
 | `capture` | `bookId`、`runId`、`runSha256`、逐字 `raw`，以及可取得的 `finishReason` 和 `finishEvidence` | 原稿留存和交付状态。截断保留原文并停在这里。实际服务方结束回执仍由本地 `canon.mjs receipt` 登记 |
 | `draft` | `bookId`、`runId`、`runSha256`、`rawSha256`、候选 `changes`（无状态变化时用空数组） | 审阅用的 `draftSha256`、候选、版本证明。准备返工版时另外交 `editReceipt` 和编辑返回的 `replacement` |
 | `audit` | `bookId`、`runId`、`runSha256`、`report`。以 `quality-review.example.json` 为底稿，报告携带本次的 `draftSha256` 和实际独立判断 | 保存已审候选，含 `candidateSha256`、质量状态和选择用的 `eventSha256`。判退的稿仍可续改和查看 |
@@ -22,7 +24,11 @@ node NovelOS/tools/pro/run.mjs audit "D:/NovelOS/private-canon" "D:/NovelOS/loca
 
 首次准备可从 `chapter-plan.example.json` 取章务字段，从 `chapter-handoff.example.json` 取 `brief` 和 `dueDecisions`。稿件和设定核查材料留在本机。主笔只收返回的 `packet`，审稿交当次候选与它使用的证据。
 
+首章或 `startOfVolume: true` 时，先用 [卷设计示例](story-design.example.json) 查缺项并请作者确认。把 `authorDesign: { design, approval: { designSha256, authorRef }, focus: { rules, characters } }` 放进准备输入。只带本章相关的规则、角色目标、底线和声线。副写回执另外加 `note: { question, suggestion, tradeoff }`，每项至多 125 字符。导演把采纳部分合并进章包后才派主笔。
+
 项目构建时固定主笔模型。计划可省略 `plan.writerModel`，填写时只能用它确认当前预设。只派 `dispatch.writer`，并核对 `dispatch.writerModel`。已抓取原稿时，重跑 `prepare` 返回 `RAW_ALREADY_CAPTURED`，继续读稿。作者决定换主笔时使用新预设和新 runId，旧稿保留。
+
+本卷从第一份带设计版本的批准快照开始，每章复用本机保存的同一份作者确认记录，仅调整 `focus`。只有设计内容变化时才重新确认。跨卷或修订卷设计时，把上一份批准快照的 `designSha256` 填到新输入的 `authorDesign.replacesDesignSha256`。省略旧版本或指向其他版本会返回 `DESIGN_VERSION_MISMATCH`。
 
 中断后先用 `status` 找回已保存的凭据，或用相同输入重跑同一个步骤。原稿按 runId 只保存一次。章节基准改变时重新计划并使用新的 runId。晚到的正式结束回执使原先的审阅凭据失效，重新运行 `draft` 后再提交相符的报告。
 

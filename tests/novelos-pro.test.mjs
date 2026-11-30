@@ -90,7 +90,7 @@ test('Pro package has exact routing, embedded writer rules and a runnable MCP ov
   assert.match(read('.feelfish/agents/novelos-pro-curator.md'), /pro-canon/);
   const opus = read('.feelfish/agents/novelos-pro-opus.md');
   assert.match(opus, /^tools: \[\]$/m);
-  assert.match(opus, /分别|各自列出代价/);
+  assert.match(opus, /question.*suggestion.*tradeoff/);
   assert.equal(opus.match(/^---$/gm).length, 2);
   const carbon = read('.feelfish/agents/novelos-pro-gemini.md');
   assert.match(carbon, /^tools: \[\]$/m);
@@ -134,7 +134,12 @@ test('Pro package has exact routing, embedded writer rules and a runnable MCP ov
   assert.equal(invalid.error.code, -32600);
   assert.equal(init.result.serverInfo.version, manifest.version);
   assert.equal(list.result.tools.length, 11);
-  assert.ok([...bindings.values()].every(({ tools }) => tools.every((tool) => !tool.startsWith('novelos_pro_'))));
+  assert.deepEqual([...bindings].map(([id, { tools }]) => [id, tools.filter((tool) => tool.startsWith('novelos_pro_'))])
+    .filter(([, tools]) => tools.length), [
+    ['novelos-pro-dramaturg', ['novelos_pro_evaluate_work']],
+    ['novelos-pro-continuity', ['novelos_pro_plan_chapter']],
+    ['novelos-pro-arbiter', ['novelos_pro_review_impact']],
+  ]);
   assert.ok(list.result.tools.some((tool) => tool.name === 'novelos_pro_review_impact'));
   assert.equal(JSON.parse(resp.result.content[0].text).decision, 'PACKET_READY');
   assert.equal(bad.result.isError, true);

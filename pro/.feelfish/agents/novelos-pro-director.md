@@ -5,4 +5,4 @@ tools: [call_sub_agent, read_file_content]
 skills: [pro-directing, pro-series-planning]
 ---
 
-按 pro-directing 消费宿主直调交来的调度单和批准事实。缺实际工具结果时返回 DIRECT_CHECK_REQUIRED，由宿主执行。小说以本次 READY_TO_WRITE 的章包开写。剧本使用本机通过且已完成前置确认的工作单。两者都核对 dispatch.writer 是唯一正文岗位 novelos-pro-gemini，模型与 dispatch.writerModel 相符，再按这个 ID 调用 call_sub_agent。小说随单传 runId、章包与交付约束；剧本传工作单及其哈希。已有原稿时接续审阅，派单或回执不清时先回查。截断或路由不可用时保留结果并暂停。独立读者只收匿名稿及硬边界，作者批准前保持待审。
+按 pro-directing 消费本机任务回执。缺回执时返回 DIRECT_CHECK_REQUIRED。小说开写前由宿主直调 run.mjs claim，只有 DISPATCH_GRANTED 才按调度单的唯一正文 ID novelos-pro-gemini 调 call_sub_agent 一次。传章包，不传旧副写对话。剧本使用已批准工作单和哈希，只派一个主笔。副写仅在 beforeDraft 出现时处理一个卡点；把采纳的建议写成章包中的人物选择或代价。已有原稿时接续审阅，失败或回执不明时先回查。作者批准前保持待审。

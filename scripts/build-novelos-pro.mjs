@@ -2,13 +2,18 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { allowedWriterModels, writerId, writerModels } from '../NovelOS/tools/pro/writer-route.mjs';
+import { allowedWriterModels, deputyId, deputyModelFor, writerId, writerModels } from '../NovelOS/tools/pro/writer-route.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const pro = path.join(root, 'pro');
 const manifest = JSON.parse(fs.readFileSync(path.join(pro, 'model-routes.json'), 'utf8'));
 const json = (file, value) => fs.writeFileSync(file, JSON.stringify(value, null, 2) + '\n', { flag: 'wx' });
 const director = 'novelos-pro-director';
+const roleMcp = {
+  'novelos-pro-dramaturg': ['novelos_pro_evaluate_work'],
+  'novelos-pro-continuity': ['novelos_pro_plan_chapter'],
+  'novelos-pro-arbiter': ['novelos_pro_review_impact'],
+};
 
 export function loadProBindings(source, roles) {
   const skills = path.join(source, 'skills');
@@ -24,8 +29,10 @@ export function loadProBindings(source, roles) {
     const selected = list('skills');
     if (!tools || !selected?.length || selected.length > 2 || new Set(selected).size !== selected.length
       || tools.includes('all') || selected.some((skill) => !available.has(skill))) throw new Error('Invalid Pro bindings: ' + id);
-    if (tools.some((tool) => tool.startsWith('novelos_pro_'))) {
-      throw new Error('Pro runs deterministic MCP tools outside model roles: ' + id);
+    const allowed = ['read_file_content', 'call_sub_agent', ...(roleMcp[id] ?? [])];
+    if (new Set(tools).size !== tools.length || tools.some((tool) => !allowed.includes(tool))
+      || (roleMcp[id] ?? []).some((tool) => !tools.includes(tool))) {
+      throw new Error('Unexpected Pro tool permissions: ' + id);
     }
     if (!tools.includes('read_file_content') && selected.length !== 1) throw new Error('Inline exactly one Pro skill: ' + id);
     const definitions = selected.map((skill) => {
@@ -54,6 +61,7 @@ export function validateProRoutes(roles) {
     throw new Error('Unexpected role set');
   }
   if (!allowedWriterModels.includes(roles[writerId].model?.modelName)) throw new Error('Invalid project writer route');
+  if (roles[deputyId].model?.modelName !== deputyModelFor(roles[writerId].model.modelName)) throw new Error('Invalid project deputy route');
   const effortLevels = ['low', 'medium', 'high'];
   for (const [id, { model, cap, effortByMode }] of Object.entries(roles)) {
     if (!/^novelos-pro-[a-z]+(?:-[a-z]+)*$/.test(id) || !model?.modelId || !model?.modelName || !Number.isInteger(cap) || cap < 1024) {
@@ -77,6 +85,7 @@ export function buildPro(destination, writerPreset = 'CARBON') {
   if (!Object.hasOwn(writerModels, writerPreset)) throw new Error('Choose --writer=carbon or --writer=opus');
   const project = structuredClone(manifest);
   project.roles[writerId].model.modelName = writerModels[writerPreset];
+  project.roles[deputyId].model.modelName = deputyModelFor(writerModels[writerPreset]);
   validateProRoutes(project.roles);
   const source = path.join(pro, '.feelfish');
   const bindings = loadProBindings(source, project.roles);
@@ -105,7 +114,7 @@ export function buildPro(destination, writerPreset = 'CARBON') {
   }
   fs.cpSync(path.join(pro, 'templates'), path.join(target, 'templates'), { recursive: true });
   fs.copyFileSync(path.join(root, 'LICENSE'), path.join(target, 'LICENSE'), fs.constants.COPYFILE_EXCL);
-  for (const source of ['NovelOS/tools/pro/workflow.mjs', 'NovelOS/tools/pro/mcp.mjs', 'NovelOS/tools/pro/dispatch.mjs', 'NovelOS/tools/pro/canon.mjs', 'NovelOS/tools/pro/run.mjs', 'NovelOS/tools/pro/quality-review.mjs', 'NovelOS/tools/pro/runtime-audit.mjs', 'NovelOS/tools/pro/work-readiness.mjs', 'NovelOS/tools/pro/rework.mjs', 'NovelOS/tools/pro/story-prep.mjs', 'NovelOS/tools/pro/writer-route.mjs', 'NovelOS/tools/eval/chapter-length.mjs', 'NovelOS/tools/eval/raw-prose-delivery-audit.mjs']) {
+  for (const source of ['NovelOS/tools/pro/workflow.mjs', 'NovelOS/tools/pro/mcp.mjs', 'NovelOS/tools/pro/dispatch.mjs', 'NovelOS/tools/pro/canon.mjs', 'NovelOS/tools/pro/run.mjs', 'NovelOS/tools/pro/quality-review.mjs', 'NovelOS/tools/pro/runtime-audit.mjs', 'NovelOS/tools/pro/work-readiness.mjs', 'NovelOS/tools/pro/rework.mjs', 'NovelOS/tools/pro/story-prep.mjs', 'NovelOS/tools/pro/story-design.mjs', 'NovelOS/tools/pro/writer-route.mjs', 'NovelOS/tools/eval/chapter-length.mjs', 'NovelOS/tools/eval/raw-prose-delivery-audit.mjs']) {
     const to = path.join(target, source);
     fs.mkdirSync(path.dirname(to), { recursive: true });
     fs.copyFileSync(path.join(root, source), to, fs.constants.COPYFILE_EXCL);

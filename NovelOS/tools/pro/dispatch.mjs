@@ -1,5 +1,5 @@
 import { readChapterContext } from './canon.mjs';
-import { configuredWriterModel, writerId, writerModels } from './writer-route.mjs';
+import { configuredWriterModel, deputyId, deputyModelFor, writerId, writerModels } from './writer-route.mjs';
 
 const risks = [
   'creative_difficulty', 'viewpoint_change', 'relationship_turn', 'foreshadow_payoff',
@@ -53,8 +53,8 @@ export function planChapter(vault, input = {}) {
     : needsSceneDesign || needsCreativeSupport || detected.includes('volume_end') ? 'STANDARD' : 'FAST';
   const beforeDraft = [
     ...(mode === 'DEEP' ? ['novelos-pro-arbiter'] : []),
-    ...(needsCreativeSupport && projectWriter === writerModels.CARBON ? ['novelos-pro-opus'] : []),
     ...(needsSceneDesign ? ['novelos-pro-dramaturg'] : []),
+    ...(needsCreativeSupport && !needsSceneDesign ? [deputyId] : []),
   ];
   const requiresReading = mode !== 'FAST' || chapter <= 3 || flags.includes('sample_review');
   const afterDraft = [
@@ -66,6 +66,7 @@ export function planChapter(vault, input = {}) {
     ...(sceneMode && { sceneMode, requiresCastActions: sceneMode === 'ENSEMBLE' }),
     dispatch: {
       director: 'novelos-pro-director', beforeDraft, writer: writerId, writerModel: projectWriter, afterDraft,
+      ...(beforeDraft.includes(deputyId) && { deputyModel: deputyModelFor(projectWriter) }),
       onStateChange: 'novelos-pro-curator',
     },
     context,

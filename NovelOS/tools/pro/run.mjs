@@ -6,12 +6,14 @@ import {
   saveQualityReview, saveRaw, saveReworkVersion, verifyChapterDelivery, workflowRecord,
 } from './canon.mjs';
 import { planChapter } from './dispatch.mjs';
-import { configuredWriterModel, writerId, writerModels } from './writer-route.mjs';
+import { configuredWriterModel, deputyId, writerId, writerModels } from './writer-route.mjs';
+import { selectStoryDesign, useStoryDesign } from './story-design.mjs';
 import { applyAuthorRework, planAuthorRework } from './rework.mjs';
 
 const digest = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const need = (ok, message) => { if (!ok) throw new Error(message); };
 const present = (value) => typeof value === 'string' && !!value.trim();
+const compactNote = (value) => present(value) && [...value].length <= 125 && !/[\r\n]/u.test(value);
 
 function preparedRun(root, input) {
   const record = workflowRecord(root, input, 'prepare');
@@ -41,32 +43,66 @@ function writerTask(record, reused) {
 }
 
 export function prepareRun(root, input) {
-  const { bookId, plan: chapterPlan, brief, dueDecisions, castActions, preDraftRefs, lengthTarget } = input;
+  const { bookId, plan: chapterPlan, brief, dueDecisions, castActions, preDraftRefs, lengthTarget, authorDesign, startOfVolume } = input;
   need(chapterPlan && typeof chapterPlan === 'object' && !Array.isArray(chapterPlan), 'Supply the chapter plan arguments');
-  const requestSha256 = digest({ bookId, chapterPlan, brief, dueDecisions, castActions, preDraftRefs, lengthTarget });
+  const requestSha256 = digest({ bookId, chapterPlan, brief, dueDecisions, castActions, preDraftRefs, lengthTarget, authorDesign, startOfVolume });
   const existing = workflowRecord(root, input, 'prepare');
   if (existing) {
     need(existing.payload.requestSha256 === requestSha256, 'Run is already bound to different chapter inputs');
     need(sameBaseline(root, existing.payload.prepared.handoff), 'Stale run baseline; refresh the chapter plan');
     const capture = workflowRecord(root, input, 'capture');
     if (capture) return { decision: 'RAW_ALREADY_CAPTURED', runSha256: existing.sha256, rawSha256: capture.payload.rawSha256 };
+    if (workflowRecord(root, input, 'dispatch')) return { decision: 'DISPATCH_ALREADY_RESERVED', runSha256: existing.sha256 };
     return writerTask(existing, true);
   }
   const planned = planChapter(root, { ...chapterPlan, bookId });
   if (planned.decision !== 'READY_FOR_HANDOFF') return planned;
-  const planSha256 = digest(planned);
+  const previousDesign = planned.context.designSha256;
+  if (authorDesign === undefined && (planned.chapter === 1 || startOfVolume === true || previousDesign)) {
+    return { decision: 'DESIGN_APPROVAL_REQUIRED' };
+  }
+  const focus = authorDesign === undefined ? undefined : selectStoryDesign(authorDesign, bookId);
+  if (focus && focus.decision !== 'DESIGN_FOCUS_READY') return focus;
+  if (previousDesign && focus.designSha256 !== previousDesign && authorDesign.replacesDesignSha256 !== previousDesign) {
+    return { decision: 'DESIGN_VERSION_MISMATCH', expectedDesignSha256: previousDesign };
+  }
+  const planSha256 = digest({ bookId, runId: input.runId, planned, focus, castActions, dueDecisions });
   const pending = planned.dispatch.beforeDraft.filter((role) => {
     const review = preDraftRefs?.[role];
-    return review?.planSha256 !== planSha256 || review.decision !== 'PASS' || !present(review.evidenceRef);
+    return review?.planSha256 !== planSha256 || review.decision !== 'PASS' || !present(review.evidenceRef)
+      || (role === deputyId && !['question', 'suggestion', 'tradeoff'].every((key) => compactNote(review.note?.[key])));
   });
-  if (pending.length) return { decision: 'PRE_DRAFT_REVIEW_REQUIRED', pending, planSha256, plan: planned };
+  if (pending.length) return { decision: 'PRE_DRAFT_REVIEW_REQUIRED', pending, planSha256, plan: planned, ...(focus && { focus }) };
   if (!brief) return { decision: 'BRIEF_REQUIRED', planSha256, plan: planned };
   const prepared = prepareChapter(root, { bookId, chapter: planned.chapter, parentVersion: planned.parentVersion,
-    brief, factKeys: chapterPlan.requiredFactKeys, dueDecisions, requiresReading: planned.requiresReading,
-    sceneMode: chapterPlan.sceneMode, castActions, lengthTarget, writerModel: planned.dispatch.writerModel });
+    brief: focus ? useStoryDesign(brief, focus) : brief, factKeys: chapterPlan.requiredFactKeys, dueDecisions, requiresReading: planned.requiresReading,
+    sceneMode: chapterPlan.sceneMode, castActions, lengthTarget, writerModel: planned.dispatch.writerModel, designSha256: focus?.designSha256 });
   const record = workflowRecord(root, input, 'prepare', { requestSha256, plan: planned, prepared, preDraftRefs });
   need(sameBaseline(root, prepared.handoff), 'Canon advanced while preparing this run');
   return writerTask(record, false);
+}
+
+export function claimWriter(root, input) {
+  const record = workflowRecord(root, input, 'prepare');
+  currentRun(root, input);
+  const task = writerTask(record, false);
+  if (workflowRecord(root, input, 'capture')) return { decision: 'RAW_ALREADY_CAPTURED', runSha256: record.sha256 };
+  const claim = workflowRecord(root, input, 'dispatch', { runSha256: record.sha256, writer: task.dispatch.writer,
+    writerModel: task.dispatch.writerModel });
+  return claim.created ? { ...task, decision: 'DISPATCH_GRANTED' }
+    : { decision: 'DISPATCH_ALREADY_RESERVED', runSha256: record.sha256 };
+}
+
+function claimDispatch(root, input) {
+  const { preDraftRole } = input;
+  if (preDraftRole === undefined) return claimWriter(root, input);
+  const task = prepareRun(root, input);
+  if (task.decision !== 'PRE_DRAFT_REVIEW_REQUIRED' || task.pending[0] !== preDraftRole) {
+    return { decision: 'PRE_DRAFT_NOT_NEXT', next: task.pending?.[0] ?? null, reason: task.decision };
+  }
+  const claim = workflowRecord(root, input, 'task-' + digest(preDraftRole), { role: preDraftRole, planSha256: task.planSha256 });
+  return { decision: claim.created ? 'PRE_DRAFT_GRANTED' : 'DISPATCH_ALREADY_RESERVED', role: preDraftRole,
+    planSha256: task.planSha256 };
 }
 
 export function captureRun(root, input) {
@@ -164,20 +200,21 @@ export function runStatus(root, { bookId, runId }) {
   const head = readCanon(root, bookId);
   const active = head.version === handoff.parentVersion && head.chapter + 1 === handoff.chapter;
   const capture = workflowRecord(root, target, 'capture')?.payload;
+  const reserved = workflowRecord(root, target, 'dispatch');
   const { decisionHistoryHead, versions } = readReworkHistory(root, target);
   return { decision: active ? 'RUN_ACTIVE' : 'RUN_BASELINE_CLOSED', ...target, chapter: handoff.chapter,
     parentVersion: handoff.parentVersion, currentVersion: head.version, runSha256: record.sha256,
-    ...(capture && { rawSha256: capture.rawSha256 }), draftHashes: listWorkflowDrafts(root, target),
+    ...(reserved && { writerReserved: true }), ...(capture && { rawSha256: capture.rawSha256 }), draftHashes: listWorkflowDrafts(root, target),
     decisionHistoryHead, versions };
 }
 
 if (process.argv[1] && pathToFileURL(fs.realpathSync(process.argv[1])).href === import.meta.url) {
   try {
     const [command, vault, inputFile, ...extra] = process.argv.slice(2);
-    const commands = { prepare: prepareRun, capture: captureRun, 'rework-plan': prepareRework,
+    const commands = { prepare: prepareRun, claim: claimDispatch, capture: captureRun, 'rework-plan': prepareRework,
       draft: prepareDraft, audit: reviewDraft, status: runStatus };
     need(Object.hasOwn(commands, command) && vault && inputFile && extra.length === 0,
-      'Usage: node run.mjs prepare|capture|rework-plan|draft|audit|status <vault> <input.json|->');
+      'Usage: node run.mjs prepare|claim|capture|rework-plan|draft|audit|status <vault> <input.json|->');
     const input = JSON.parse(fs.readFileSync(inputFile === '-' ? 0 : inputFile, 'utf8').replace(/^\uFEFF/u, ''));
     need(input && typeof input === 'object' && !Array.isArray(input), 'Expected a workflow input JSON object');
     console.log(JSON.stringify(commands[command](vault, input), null, 2));

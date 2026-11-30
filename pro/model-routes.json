@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "edition": "NovelOS Pro",
-  "version": "1.17.0",
+  "version": "1.18.0",
   "roles": {
     "novelos-pro-director": {
       "name": "总导演",
@@ -31,15 +31,15 @@
       "cap": 4096
     },
     "novelos-pro-opus": {
-      "name": "创作辅助",
+      "name": "副写",
       "model": {
         "modelId": "feelfish",
         "modelName": "feelfish/claude-opus-5-5",
         "enableThinkingMode": true,
-        "reasoningEffort": "medium"
+        "reasoningEffort": "low"
       },
-      "goal": "只在人物动机、情绪转折或关键选择难写时提供两个方向。",
-      "cap": 4096
+      "goal": "只解具体创作卡点，交一个建议及代价。与主笔用同一设定。",
+      "cap": 1536
     },
     "novelos-pro-gemini": {
       "name": "唯一正文主笔",
