@@ -55,7 +55,7 @@ test('offline or host-only reports never prove upstream delivery; drift and trun
   assert.equal(auditRuntime({ routes, role, observed: { ...upstream, finishReason: 'length' } }).truncated, true);
   assert.equal(auditRuntime({ routes, role: 'novelos-pro-director', mode: 'FAST', observed: {} }).expected.effort, 'low');
   assert.equal(auditRuntime({ routes, role: 'novelos-pro-director', mode: 'DEEP', observed: {} }).expected.effort, 'medium');
-  assert.equal(auditRuntime({ routes, role: 'novelos-pro-arbiter', mode: 'DEEP', observed: {} }).expected.effort, 'high');
+  assert.equal(auditRuntime({ routes, role: 'novelos-pro-arbiter', mode: 'DEEP', observed: {} }).expected.effort, 'medium');
   assert.equal(auditRuntime({ routes, role: 'novelos-pro-continuity', mode: 'STANDARD', observed: {} }).expected.effort, 'medium');
 });
 

@@ -44,13 +44,13 @@ export function loadProBindings(source, roles) {
 }
 
 export function validateProRoutes(roles) {
-  const ids = ['director', 'dramaturg', 'opus', 'gemini', 'reader', 'editor', 'continuity', 'curator', 'arbiter'];
+  const ids = ['director', 'dramaturg', 'opus', 'gemini', 'opus-writer', 'reader', 'editor', 'continuity', 'curator', 'arbiter'];
   if (Object.keys(roles).length !== ids.length || ids.some((id) => !Object.hasOwn(roles, 'novelos-pro-' + id))) {
     throw new Error('Unexpected role set');
   }
   const effortLevels = ['low', 'medium', 'high'];
   for (const [id, { model, cap, effortByMode }] of Object.entries(roles)) {
-    if (!/^novelos-pro-[a-z]+$/.test(id) || !model?.modelId || !model?.modelName || !Number.isInteger(cap) || cap < 1024) {
+    if (!/^novelos-pro-[a-z]+(?:-[a-z]+)*$/.test(id) || !model?.modelId || !model?.modelName || !Number.isInteger(cap) || cap < 1024) {
       throw new Error('Invalid Pro role ' + id);
     }
     if (model.modelId !== 'feelfish' || !model.modelName.startsWith('feelfish/') || model.modelName.startsWith('feelfish/gemini-3')) {

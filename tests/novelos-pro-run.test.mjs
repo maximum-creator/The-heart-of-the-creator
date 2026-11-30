@@ -49,6 +49,15 @@ test('packaged run resumes the same chapter, locks two reworks and requires the 
   assert.equal(call('prepare', { ...gated, preDraftRefs: preDraftRefs(hold.planSha256) }).decision, 'READY_TO_WRITE');
   const prepared = call('prepare', base);
   assert.equal(prepared.decision, 'READY_TO_WRITE');
+  assert.equal(prepared.dispatch.writer, 'novelos-pro-gemini');
+  const opusPlan = { ...gated.plan, writerModel: 'OPUS' };
+  const opus = call('prepare', { ...gated, runId: 'opus-writer', plan: opusPlan });
+  assert.equal(opus.decision, 'READY_TO_WRITE');
+  assert.equal(opus.dispatch.writer, 'novelos-pro-opus-writer');
+  assert.deepEqual(opus.dispatch.beforeDraft, []);
+  assert.ok(opus.dispatch.afterDraft.includes('novelos-pro-reader'));
+  fails('prepare', { ...base, plan: { ...base.plan, writerModel: 'OPUS' } }, /different chapter inputs/);
+  fails('prepare', { ...base, runId: 'invalid-writer', plan: { ...base.plan, writerModel: 'NEON' } }, /Invalid writerModel/);
   assert.deepEqual(prepared.lengthTarget, base.lengthTarget);
   assert.deepEqual(call('prepare', base), { ...prepared, reused: true });
   fails('prepare', { ...base, brief: { ...base.brief, readerPromise: '离线测试的不同章务' } }, /different chapter inputs/);

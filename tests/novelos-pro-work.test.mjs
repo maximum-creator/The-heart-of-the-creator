@@ -47,6 +47,15 @@ test('four formats share the story identity while dispatch and production limits
   assert.ok(creativeOnly.order.dispatch.afterDraft.includes('novelos-pro-reader'));
   const work = evaluateWorkReadiness(request('LONG_DRAMA', ['creative_difficulty', 'cross_unit_conflict']));
   assert.deepEqual(work.order.dispatch.beforeDraft, ['novelos-pro-arbiter', 'novelos-pro-opus', 'novelos-pro-dramaturg']);
+  const opusInput = request('LONG_DRAMA', ['creative_difficulty', 'cross_unit_conflict']);
+  opusInput.unit.writerModel = 'OPUS';
+  const opusWork = evaluateWorkReadiness(opusInput);
+  assert.equal(opusWork.order.dispatch.writer, 'novelos-pro-opus-writer');
+  assert.deepEqual(opusWork.order.dispatch.beforeDraft, ['novelos-pro-arbiter', 'novelos-pro-dramaturg']);
+  assert.notEqual(opusWork.workPlanSha256, work.workPlanSha256);
+  assert.equal(evaluateWorkReadiness({ ...opusInput, artifact, review: checkedReview(opusInput, work) }).decision, 'STALE_REVIEW');
+  opusInput.unit.writerModel = 'NEON';
+  assert.deepEqual(evaluateWorkReadiness(opusInput).missing, ['unit.writerModel']);
   const broken = { ...story, beats: [story.beats[0]] };
   const missing = evaluateWorkReadiness({ ...request('NOVEL'), story: broken });
   assert.equal(missing.decision, 'RETURN_TO_DEVELOPMENT');

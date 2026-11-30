@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { writerRoles } from './dispatch.mjs';
 import { assessPositioning } from './story-prep.mjs';
 
 const hash = (data) => createHash('sha256').update(data).digest('hex');
@@ -67,6 +68,8 @@ function validatePlan(story, unit, profile) {
     if (phase === 'HANDOFF') need(text(beat?.openQuestion), 'story.beats.HANDOFF.openQuestion');
   }
   for (const key of ['id', 'objective', 'change']) need(text(unit?.[key]), 'unit.' + key);
+  const writerModel = unit?.writerModel;
+  need(writerModel === undefined || (typeof writerModel === 'string' && Object.hasOwn(writerRoles, writerModel)), 'unit.writerModel');
   const risks = unit?.risks;
   need(Array.isArray(risks) && new Set(risks).size === risks.length && risks.every((risk) =>
     ['creative_difficulty', 'cross_unit_conflict', 'payoff', 'sample_review', 'scene_design'].includes(risk)), 'unit.risks');
@@ -80,15 +83,15 @@ function validatePlan(story, unit, profile) {
   return gaps;
 }
 
-function schedule(risks) {
+function schedule({ risks, writerModel = 'CARBON' }) {
   const deep = risks.includes('cross_unit_conflict');
   const needsSceneDesign = deep || risks.includes('payoff') || risks.includes('scene_design');
   const needsCreativeSupport = risks.includes('creative_difficulty');
   return {
-    director: 'novelos-pro-director', tools: 'LOCAL_MCP', writer: 'novelos-pro-gemini',
+    director: 'novelos-pro-director', tools: 'LOCAL_MCP', writer: writerRoles[writerModel],
     beforeDraft: [
       ...(deep ? ['novelos-pro-arbiter'] : []),
-      ...(needsCreativeSupport ? ['novelos-pro-opus'] : []),
+      ...(needsCreativeSupport && writerModel === 'CARBON' ? ['novelos-pro-opus'] : []),
       ...(needsSceneDesign ? ['novelos-pro-dramaturg'] : []),
     ],
     afterDraft: [
@@ -125,7 +128,7 @@ export function evaluateWorkReadiness(input = {}) {
   const result = {
     format, storyPlanSha256, workPlanSha256,
     order: { format, unit, audience: { segment: story.audience.segment, promise: story.audience.promise },
-      delivery: profile.delivery, reviewChecks: profile.checks, dispatch: schedule(unit.risks) },
+      delivery: profile.delivery, reviewChecks: profile.checks, dispatch: schedule(unit) },
     marketBasis: positioning.basis, positioningEvidence: positioning,
   };
   if (!review) return { decision: 'READY_TO_PLAN_DRAFT', ...result };

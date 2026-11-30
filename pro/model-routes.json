@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "edition": "NovelOS Pro",
-  "version": "1.15.0",
+  "version": "1.16.0",
   "roles": {
     "novelos-pro-director": {
       "name": "总导演",
@@ -42,7 +42,7 @@
       "cap": 4096
     },
     "novelos-pro-gemini": {
-      "name": "唯一正文主笔",
+      "name": "默认正文主笔 Carbon",
       "model": {
         "modelId": "feelfish",
         "modelName": "feelfish/gemini-4-carbon",
@@ -50,6 +50,17 @@
         "reasoningEffort": "medium"
       },
       "goal": "从已核准章包写一版完整正文。",
+      "cap": 12288
+    },
+    "novelos-pro-opus-writer": {
+      "name": "可选正文主笔 Opus",
+      "model": {
+        "modelId": "feelfish",
+        "modelName": "feelfish/claude-opus-5-5",
+        "enableThinkingMode": true,
+        "reasoningEffort": "medium"
+      },
+      "goal": "作者选定后，按同一主笔契约独立完成整个单元。",
       "cap": 12288
     },
     "novelos-pro-reader": {
@@ -94,20 +105,20 @@
       "name": "书稿与状态管理员",
       "model": {
         "modelId": "feelfish",
-        "modelName": "feelfish/gemini-4-hydrogen",
+        "modelName": "feelfish/gemini-4-neon",
         "enableThinkingMode": true,
         "reasoningEffort": "low"
       },
-      "goal": "只在终稿有待登记的持久变化时，从相关终稿片段提取带原句的候选差量；交连续性审计。",
+      "goal": "仅在终稿持久变化需要对照多处证据时，提取带原句的候选差量；交连续性审计。",
       "cap": 2048
     },
     "novelos-pro-arbiter": {
       "name": "卷级复核员",
       "model": {
         "modelId": "feelfish",
-        "modelName": "feelfish/claude-sonnet-5-5",
+        "modelName": "feelfish/gemini-4-neon",
         "enableThinkingMode": true,
-        "reasoningEffort": "high"
+        "reasoningEffort": "medium"
       },
       "goal": "仅复核跨章重排或未解决的跨章硬冲突；用独立会话列证据、受影响章和裁决选项。",
       "cap": 6144

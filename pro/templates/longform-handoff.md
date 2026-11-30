@@ -23,8 +23,8 @@
 
 可带最多十个 `activeThreads`。返回的 `suggestedEvidence` 包含活跃线和已到期的开放承诺，按兑现章排序。查看 `dueCount` 和 `omittedSuggestions`，有取证遗漏时缩小到故事线或点名所需事实。到期项进入关键章路径，导演决定本章兑现、延后或请求作者裁决。
 
-- `creative_difficulty` 增加 Opus，`viewpoint_change`、`relationship_turn`、`foreshadow_payoff` 或 `timeline_jump` 进入关键章路径。
-- `volume_end` 保留独立盲读和连续性审计。只有 `cross_chapter_replan` 或 `unresolved_conflict` 才加卷级复核。等导演处理复核未决项后再交 Carbon。
+- 默认主笔为 Carbon。作者在计划填 `writerModel: OPUS` 可指派 Opus。只有 Carbon 主笔遇到 `creative_difficulty` 才额外启用 Opus 创作辅助。
+- `viewpoint_change`、`relationship_turn`、`foreshadow_payoff` 或 `timeline_jump` 进入关键章路径。`volume_end` 保留独立盲读和连续性审计。只有 `cross_chapter_replan` 或 `unresolved_conflict` 才加 Neon 卷级复核。导演先处理复核未决项，再交已选主笔。
 - `sample_review` 增加 Sonnet 独立盲读。作者批准后再走下一章，MCP 返回的前章尾段按原样传入 `previousTail`。
 
 `READY_FOR_HANDOFF` 表示基准匹配、请求的事实齐全并已产出调度单。它允许导演按序执行，前置复核的结论仍需记录。`STALE_BASELINE` 或 `MISSING_EVIDENCE` 时停在取证。核对事实应回到结果中的章节、引句和稿件哈希。

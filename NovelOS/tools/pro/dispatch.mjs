@@ -7,6 +7,8 @@ const risks = [
 const deep = ['cross_chapter_replan', 'unresolved_conflict'];
 const sceneDesign = ['viewpoint_change', 'relationship_turn', 'foreshadow_payoff', 'timeline_jump', 'cross_chapter_replan'];
 
+export const writerRoles = Object.freeze({ CARBON: 'novelos-pro-gemini', OPUS: 'novelos-pro-opus-writer' });
+
 export const chapterPlanSchema = {
   type: 'object',
   properties: {
@@ -16,6 +18,7 @@ export const chapterPlanSchema = {
     requiredFactKeys: { type: 'array', maxItems: 10, items: { type: 'string' } },
     activeThreads: { type: 'array', maxItems: 10, items: { type: 'string' } },
     sceneMode: { enum: ['SINGLE_FOCUS', 'ENSEMBLE'] },
+    writerModel: { enum: Object.keys(writerRoles), description: 'Author-selected writer for the entire draft. Defaults to CARBON.' },
     risks: { type: 'array', uniqueItems: true, items: { enum: risks },
       description: 'Use unresolved_conflict only for an unresolved cross-chapter hard conflict.' },
   },
@@ -25,7 +28,10 @@ export const chapterPlanSchema = {
 
 export function planChapter(vault, input = {}) {
   if (!vault) throw new Error('Set NOVELOS_PRO_VAULT to an existing private Canon directory');
-  const { bookId, chapter, parentVersion, requiredFactKeys, risks: flags, activeThreads = [], sceneMode } = input;
+  const { bookId, chapter, parentVersion, requiredFactKeys, risks: flags, activeThreads = [], sceneMode, writerModel = 'CARBON' } = input;
+  if (typeof writerModel !== 'string' || !Object.hasOwn(writerRoles, writerModel)) {
+    throw new Error('Invalid writerModel: choose CARBON or OPUS');
+  }
   if (!Number.isSafeInteger(chapter) || chapter < 1 || chapter > 99999999
     || typeof parentVersion !== 'string' || !/^(GENESIS|[a-f0-9]{64})$/u.test(parentVersion)
     || (sceneMode !== undefined && !['SINGLE_FOCUS', 'ENSEMBLE'].includes(sceneMode))
@@ -47,7 +53,7 @@ export function planChapter(vault, input = {}) {
     : needsSceneDesign || needsCreativeSupport || detected.includes('volume_end') ? 'STANDARD' : 'FAST';
   const beforeDraft = [
     ...(mode === 'DEEP' ? ['novelos-pro-arbiter'] : []),
-    ...(needsCreativeSupport ? ['novelos-pro-opus'] : []),
+    ...(needsCreativeSupport && writerModel === 'CARBON' ? ['novelos-pro-opus'] : []),
     ...(needsSceneDesign ? ['novelos-pro-dramaturg'] : []),
   ];
   const requiresReading = mode !== 'FAST' || chapter <= 3 || flags.includes('sample_review');
@@ -59,7 +65,7 @@ export function planChapter(vault, input = {}) {
     decision: 'READY_FOR_HANDOFF', mode, bookId, chapter, parentVersion, risks: detected, requiresReading,
     ...(sceneMode && { sceneMode, requiresCastActions: sceneMode === 'ENSEMBLE' }),
     dispatch: {
-      director: 'novelos-pro-director', beforeDraft, writer: 'novelos-pro-gemini', afterDraft,
+      director: 'novelos-pro-director', beforeDraft, writer: writerRoles[writerModel], afterDraft,
       onStateChange: 'novelos-pro-curator',
     },
     context,

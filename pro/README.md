@@ -1,11 +1,11 @@
-# NovelOS Pro 1.15.0 · 长篇连载与剧本方案
+# NovelOS Pro 1.16.0 · 长篇连载与剧本方案
 
-独立于 NovelOS 标准版的 FeelFish 方案。Carbon 一章一稿，Sonnet 承担导演、架构、审读、局修和审计，Opus 处理关键创作难点。Hydrogen 按需从终稿片段提取状态变化。全部模型走 FeelFish 积分，作者在本机批准正式设定。
+独立于 NovelOS 标准版的 FeelFish 方案。Carbon 默认执笔，作者可选 Opus 5.5。每次准备锁定一位主笔。Sonnet 承担导演、架构、审读、局修和审计，Neon 处理复杂状态提取和卷级冲突。全部模型走 FeelFish 积分，作者在本机批准正式设定。
 
 ## 导入 FeelFish
 
-1. 从仓库根目录运行 `node scripts/build-novelos-pro.mjs <新目录>`，导入生成的 `feelfish.json`。选择自定义方案，确认总导演和九个岗位。
-2. 在模型菜单核对 Carbon、Hydrogen、Opus 5.5 和 Sonnet 5.5。全部岗位共用 FeelFish Cloud，无需第三方接口或密钥。
+1. 从仓库根目录运行 `node scripts/build-novelos-pro.mjs <新目录>`，导入生成的项目文件夹。选择自定义方案，确认总导演和两条可选的主笔路由。
+2. 在模型菜单核对 Carbon、Neon、Opus 5.5 和 Sonnet 5.5。全部岗位共用 FeelFish Cloud，无需第三方接口或密钥。
 3. 确定性检查在本机运行。Node.js 22 可直接调用包内的 11 个 Pro 工具；支持工具直调的宿主也可按 `mcp-config.template.json` 接入同一个 stdio 服务。用 `NOVELOS_PRO_VAULT` 指向项目外已有的私有 Canon 目录。
 
 FeelFish 导入文件给出目标模型和默认思考档。安装后需用脱敏回执核对实际模型、档位和输出预算。用 FeelFish 的执行过程核对子智能体调用；本机 MCP 回执单独保存在私有工作区。客户端只显示开关时，保留思考档待核验。
@@ -37,19 +37,22 @@ FeelFish 的「章节内容总字数」用于查看当前项目进度。日常�
 
 作者给章前 `prepare` 添 `lengthTarget` 才启动稿长复核。该目标进入章包交接哈希，按当前候选正文重新核对终稿和返工稿。计量可用 `han`（正文汉字）或 `visible`（正文非空白字符，含标点与英文），均排除章名和协议终止标记。区间越界随终审显示，由作者确认。查看 [长度目标示例](templates/local-run.md#可选的章长复核)。
 
-## 九个岗位
+## 岗位与主笔选择
 
 | 岗位 | 模型 | 默认思考目标 | 建议输出预算 |
 |---|---|---|---:|
 | 总导演 | Claude Sonnet 5.5 | Low，关键章 Medium | 4,096 |
-| 正文主笔 | Gemini 4 Carbon | Medium | 12,288 |
+| 默认正文主笔 | Gemini 4 Carbon | Medium | 12,288 |
+| 可选正文主笔 | Claude Opus 5.5 | Medium | 12,288 |
 | 创作辅助 | Claude Opus 5.5 | Medium | 4,096 |
 | 场景架构 | Claude Sonnet 5.5 | Medium | 4,096 |
 | 独立读者 | Claude Sonnet 5.5 | Medium | 4,096 |
 | 局部编辑 | Claude Sonnet 5.5 | Low | 4,096 |
 | 连续性审计 | Claude Sonnet 5.5 | Low，关键章 Medium | 4,096 |
-| 卷级复核 | Claude Sonnet 5.5 | High，按风险触发 | 6,144 |
-| 书稿与状态管理员 | Gemini 4 Hydrogen | Low，按实际状态变化触发 | 2,048 |
+| 卷级复核 | Gemini 4 Neon | Medium，按跨章冲突触发 | 6,144 |
+| 书稿与状态管理员 | Gemini 4 Neon | Low，仅对复杂状态变化触发 | 2,048 |
+
+同一卷尽量使用同一主笔和已认可的声线样张。在章前 `plan.writerModel` 或剧本 `unit.writerModel` 里填 `OPUS` 可改选 Opus，缺省为 `CARBON`。两位主笔共用同一个写作技能，工具每轮只返回一个 `dispatch.writer`。需要更换原稿主笔时，由作者确认并从新的 run 起稿。
 
 默认省略温度和其他采样参数。FeelFish 导入配置给每个岗位设一个默认思考档。需要切换档位时使用客户端支持的设置，实际档位和预算以上游回执为准。
 
@@ -57,12 +60,12 @@ FeelFish 的「章节内容总字数」用于查看当前项目进度。日常�
 
 | 模型 | 厂商规则 | 本方案使用方式 |
 |---|---|---|
-| Gemini 4 Carbon、Gemini 4 Hydrogen | 使用思考等级 | Carbon Medium，Hydrogen Low |
+| Gemini 4 Carbon、Gemini 4 Neon | 使用思考等级 | Carbon Medium，Neon 状态 Low／卷级 Medium |
 | Claude Opus 5.5、Claude Sonnet 5.5 | 常规调用使用自适应思考和 effort，省略 temperature、top_p、top_k | Opus Medium，Sonnet 按岗位及风险使用 Low、Medium、High |
 
 FeelFish 通用控件不能证明某个模型支持调温或上游收到了指定思考档。方案导入文件统一省略温度。生成配置中的思考档是目标，不能取得真实回执时保持待核验。
 
-9 个技能都在岗位上有明确调用点。导演使用调度和卷规划，卷级复核员使用卷规划和连续性，其余岗位各一项。Carbon、Opus、独立读者和编辑各使用一份内嵌技能，无需读文件权限。用 `/` 插入动态技能时，宿主可能拦截这些岗位读文件。参见 [FeelFish 技能指南](https://www.feelfish.com/zh/docs/build-skills-for-novel)、[Google 思考档位](https://aistudio.google.com/docs/thinking) 和 [Anthropic 思考档位](https://platform.claude.com/docs/en/build-with-claude/effort)。
+10 个岗位共享 9 份技能。导演使用调度和卷规划，卷级复核员使用卷规划和连续性，其余岗位各一项。同一个正文技能由打包脚本内嵌给两位主笔。创作辅助、盲读与局部编辑也各用一份内嵌技能。参见 [FeelFish 技能指南](https://www.feelfish.com/zh/docs/build-skills-for-novel)、[Google 思考档位](https://aistudio.google.com/docs/thinking) 和 [Anthropic 思考档位](https://platform.claude.com/docs/en/build-with-claude/effort)。
 
 ## 从卷纲到下一章
 
@@ -72,11 +75,11 @@ FeelFish 通用控件不能证明某个模型支持调温或上游收到了指�
 
 作者可以在同一写作运行的任一已存改稿上再点段，保留各轮前后差异、失败稿和复审。整场或跨章问题先返到对应岗位。终审选择以候选哈希和当前选择凭据为准。参见 [作者点段返工](templates/author-rework.md)。
 
-- FAST 复用批准卷卡，本机按需取证，Carbon 单稿，Sonnet 审计本章。前三章和抽检章加 Sonnet 盲读。
-- STANDARD 在关系转折、换视角、时间跳跃或伏笔兑现时按调度单增加架构和独立盲读。常规卷末保留盲读和连续性审计，另按实际风险判断是否拆场。遇到具体的人物选择或情绪因果难题时才调用 Opus。
-- DEEP 只在跨章重排或未解决的跨章硬冲突时加 Sonnet 卷级复核。另开会话，只交相关证据和冲突问题。仍未决的事项交作者裁决。
+- FAST 复用批准卷卡，本机按需取证，选定主笔单稿，Sonnet 审计本章。前三章和抽检章加 Sonnet 盲读。
+- STANDARD 在关系转折、换视角、时间跳跃或伏笔兑现时按调度单增加架构和独立盲读。常规卷末保留盲读和连续性审计。Carbon 当主笔且有具体创作难点时，才派 Opus 辅助。
+- DEEP 只在跨章重排或未解决的跨章硬冲突时加 Neon 卷级复核。另开会话，只交相关证据和冲突问题。仍未决的事项交作者裁决。
 
-章和剧本工作单的 `onStateChange` 指定可选的 Hydrogen 状态整理。仅对终稿中需要提取的持久变化调用，提交候选差量和原文。Sonnet 在连续性审计中仍查事实和遗漏，作者确认正式状态。每个角色只接收本次材料和必需证据，同一基准和输入可复用已有工具和复核回执。
+只有终稿的持久变化需要合读多处证据时，才启用 `onStateChange` 指定的 Neon 岗位。已有简单差量或无变化时，直接由 Sonnet 与相关证据核对。作者确认正式状态。同一基准和输入可复用已有工具和复核回执。
 
 MCP 只读取授权 vault 里最新批准的快照，按事实键返回值、来源章节、原文引句和稿件哈希。缺事实或基准版本漂移时停止写手交接。跨章风险由导演从卷纲中提取，调度工具负责按规则分流。同一基准、同一输入的工具结果可直接复用。涉及模型判断的实际分派及积分结算由 FeelFish 执行。
 

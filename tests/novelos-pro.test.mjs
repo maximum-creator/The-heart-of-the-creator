@@ -57,18 +57,19 @@ test('Pro package has exact routing, embedded writer rules and a runnable MCP ov
   const active = JSON.parse(read('.feelfish/solution.json'));
   const solution = JSON.parse(read('.feelfish/solutions/feelfish-custom.json'));
   assert.equal(solution.primaryAgentId, 'novelos-pro-director');
-  assert.equal(solution.agents.length, 9);
+  assert.equal(solution.agents.length, 10);
   assert.deepEqual(active.agentModels['novelos-pro-opus'], manifest.roles['novelos-pro-opus'].model);
   for (const [role, expected] of Object.entries({
     director: 'feelfish/claude-sonnet-5-5',
     continuity: 'feelfish/claude-sonnet-5-5',
-    arbiter: 'feelfish/claude-sonnet-5-5',
+    arbiter: 'feelfish/gemini-4-neon',
     opus: 'feelfish/claude-opus-5-5',
     gemini: 'feelfish/gemini-4-carbon',
+    'opus-writer': 'feelfish/claude-opus-5-5',
     dramaturg: 'feelfish/claude-sonnet-5-5',
     reader: 'feelfish/claude-sonnet-5-5',
     editor: 'feelfish/claude-sonnet-5-5',
-    curator: 'feelfish/gemini-4-hydrogen',
+    curator: 'feelfish/gemini-4-neon',
   })) {
     const id = 'novelos-pro-' + role;
     assert.equal(active.agentModels[id].modelName, expected);
@@ -80,7 +81,8 @@ test('Pro package has exact routing, embedded writer rules and a runnable MCP ov
     assert.equal(active.agentModels['novelos-pro-' + role].reasoningEffort, 'low');
     assert.deepEqual(route.effortByMode, { FAST: 'low', STANDARD: 'medium', DEEP: 'medium' });
   }
-  assert.equal(active.agentModels['novelos-pro-arbiter'].reasoningEffort, 'high');
+  assert.equal(active.agentModels['novelos-pro-arbiter'].reasoningEffort, 'medium');
+  assert.equal(active.agentModels['novelos-pro-curator'].reasoningEffort, 'low');
   assert.match(read('templates/longform-handoff.md'), /唯一|两章离线应验例/);
   assert.match(read('.feelfish/agents/novelos-pro-continuity.md'), /pro-continuity/);
   assert.match(read('.feelfish/agents/novelos-pro-curator.md'), /pro-canon/);
@@ -91,6 +93,10 @@ test('Pro package has exact routing, embedded writer rules and a runnable MCP ov
   const carbon = read('.feelfish/agents/novelos-pro-gemini.md');
   assert.match(carbon, /^tools: \[\]$/m);
   assert.match(carbon, /从一件已经开始/);
+  const opusWriter = read('.feelfish/agents/novelos-pro-opus-writer.md');
+  assert.deepEqual(bindings.get('novelos-pro-opus-writer').skills, bindings.get('novelos-pro-gemini').skills);
+  assert.match(opusWriter, /^tools: \[\]$/m);
+  assert.match(opusWriter, /从一件已经开始/);
   assert.match(read('.feelfish/agents/novelos-pro-director.md'), /DIRECT_CHECK_REQUIRED/);
   const mutated = structuredClone(manifest.roles);
   mutated['novelos-pro-opus'].model.temperature = 0.8;
