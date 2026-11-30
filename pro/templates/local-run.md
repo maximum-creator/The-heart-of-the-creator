@@ -25,3 +25,13 @@ node NovelOS/tools/pro/run.mjs audit "D:/NovelOS/private-canon" "D:/NovelOS/loca
 中断后先用 `status` 找回已保存的凭据，或用相同输入重跑同一个步骤。原稿按 runId 只保存一次。章节基准改变时重新计划并使用新的 runId。晚到的正式结束回执使原先的审阅凭据失效，重新运行 `draft` 后再提交相符的报告。
 
 用 `canon.mjs rework-history` 查看本次和上一版的逐字差异。回退就重新选某个质量合格的旧版本，草稿和失败版依然保留。最后按 [作者终审](author-rework.md#同一写作运行的后续返工) 执行明确的选稿和批准；自动运行入口停在 `AUTHOR_REVIEW_REQUIRED`。
+
+## 可选的章长复核
+
+日常在 FeelFish 查看章节总字数。作者要对某章审核稿长时，在 `prepare` 的顶层输入加入目标。
+
+```json
+{ "lengthTarget": { "metric": "han", "min": 1800, "max": 2300 } }
+```
+
+这组数字是示例。选择 `han` 统计正文中的汉字，或用 `visible` 统计正文中的非空白字符。主笔收到章包和这一项短目标。章名、空白和协议尾标会在复核时排除。出稿、返工按本轮候选的哈希计量。超过或低于区间会在终审看到 `REVIEW_REQUIRED`，确认取舍后用现有批准命令的 `--author-notes-reviewed`。未填目标的运行不执行额外字数复核。

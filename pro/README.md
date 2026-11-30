@@ -1,11 +1,11 @@
-# NovelOS Pro 1.13.0 · 长篇连载与剧本方案
+# NovelOS Pro 1.14.0 · 长篇连载与剧本方案
 
 独立于 NovelOS 标准版的 FeelFish 方案。全部模型走 FeelFish 积分。Carbon 一章一稿，Sonnet 做常规审读和局修，Opus 按需辅助，Sol 负责导演与连续性审计，Astra 只复核卷级冲突。作者本地批准正式设定。
 
 ## 导入 FeelFish
 
 1. 从仓库根目录运行 `node scripts/build-novelos-pro.mjs <新目录>`，导入生成的 `feelfish.json`。选择自定义方案，确认总导演和九个岗位。
-2. 在模型菜单核对 Carbon、Argon、Opus 5.5、Sonnet 4.6、Sol 和 Astra。若模型菜单缺 Sonnet，在 FeelFish 的「设置 → 模型配置 → 添加可用模型」选内置 `feelfish` 接口，再从目录添加 `feelfish/claude-sonnet-4-6`。全部岗位共用 FeelFish Cloud，无需第三方接口或密钥。
+2. 在模型菜单核对 Carbon、Hydrogen、Opus 5.5、Sonnet 5.5、Sol 和 Astra。若未显示 Sonnet 或 Hydrogen，在模型配置的内置 `feelfish` 目录核对 `feelfish/claude-sonnet-5-5`、`feelfish/gemini-4-hydrogen`。全部岗位共用 FeelFish Cloud，无需第三方接口或密钥。
 3. 确定性检查在本机运行。Node.js 22 可直接调用包内的 11 个 Pro 工具；支持工具直调的宿主也可按 `mcp-config.template.json` 接入同一个 stdio 服务。用 `NOVELOS_PRO_VAULT` 指向项目外已有的私有 Canon 目录。
 
 FeelFish 导入文件给出目标模型和默认思考档。安装后需用脱敏回执核对实际模型、档位和输出预算。用 FeelFish 的执行过程核对子智能体调用；本机 MCP 回执单独保存在私有工作区。客户端只显示开关时，保留思考档待核验。
@@ -31,6 +31,12 @@ node NovelOS/tools/pro/mcp.mjs call novelos_pro_prepare_chapter chapter-handoff.
 
 取证、章包编译、交稿检查、锁段和差异只执行本机工具，按需把结果交给对应岗位。人物选择、独立审读、判断修订是否改变剧情等仍由人或模型处理。仅使用 FeelFish 对话时，缺工具结果会提示 `DIRECT_CHECK_REQUIRED`。先由本机运行对应命令，再把当次结果交回当前流程。实际回执和待查材料留在本机私有目录。
 
+## 字数与 MCP
+
+FeelFish 的「章节内容总字数」用于查看当前项目进度。日常写作直接使用这个显示。MCP 保留原有 11 个工作流工具，确定性检查直接在本机执行。
+
+作者给章前 `prepare` 添 `lengthTarget` 才启动稿长复核。该目标进入章包交接哈希，按当前候选正文重新核对终稿和返工稿。计量可用 `han`（正文汉字）或 `visible`（正文非空白字符，含标点与英文），均排除章名和协议终止标记。区间越界随终审显示，由作者确认。查看 [长度目标示例](templates/local-run.md#可选的章长复核)。
+
 ## 九个岗位
 
 | 岗位 | 模型 | 默认思考目标 | 建议输出预算 |
@@ -38,12 +44,12 @@ node NovelOS/tools/pro/mcp.mjs call novelos_pro_prepare_chapter chapter-handoff.
 | 总导演 | GPT-6.2 Sol | Medium，卷级用 High | 4,096 |
 | 正文主笔 | Gemini 4 Carbon | Medium | 12,288 |
 | 创作辅助 | Claude Opus 5.5 | Medium | 4,096 |
-| 场景架构 | Claude Sonnet 4.6 | Medium | 4,096 |
-| 独立读者 | Claude Sonnet 4.6 | Medium | 4,096 |
-| 局部编辑 | Claude Sonnet 4.6 | Low | 4,096 |
+| 场景架构 | Claude Sonnet 5.5 | Medium | 4,096 |
+| 独立读者 | Claude Sonnet 5.5 | Medium | 4,096 |
+| 局部编辑 | Claude Sonnet 5.5 | Low | 4,096 |
 | 连续性审计 | GPT-6.2 Sol | Medium，卷级硬冲突用 High | 4,096 |
 | 卷级复核 | GPT-6.2 Astra | High | 6,144 |
-| 书稿与状态管理员 | Gemini 4 Argon | Low | 3,072 |
+| 书稿与状态管理员 | Gemini 4 Hydrogen | Low | 3,072 |
 
 默认省略温度和其他采样参数。预算与思考档是运行目标，不同模式以路由表和实际上游回执为准。
 
@@ -51,13 +57,13 @@ node NovelOS/tools/pro/mcp.mjs call novelos_pro_prepare_chapter chapter-handoff.
 
 | 模型 | 厂商规则 | 本方案使用方式 |
 |---|---|---|
-| Gemini 4 Carbon、Gemini 4 Argon | 使用思考等级 | Carbon Medium，Argon Low |
-| Claude Opus 5.5、Claude Sonnet 4.6 | 常规调用使用自适应思考和 effort，省略 temperature、top_p、top_k | Opus Medium，Sonnet 架构和独立读者 Medium、局修 Low |
+| Gemini 4 Carbon、Gemini 4 Hydrogen | 使用思考等级 | Carbon Medium，Hydrogen Low |
+| Claude Opus 5.5、Claude Sonnet 5.5 | 常规调用使用自适应思考和 effort，省略 temperature、top_p、top_k | Opus Medium，Sonnet 架构和独立读者 Medium、局修 Low |
 | GPT-6.2 Sol、GPT-6.2 Astra | 省略 temperature、top_p；OpenAI 原生工具调用使用 Responses API | Sol 日常 Medium、难章 High，Astra High |
 
 FeelFish 通用控件不能证明某个模型支持调温或上游收到了指定思考档。方案导入文件统一省略温度。生成配置中的思考档是目标，不能取得真实回执时保持待核验。
 
-9 个技能都在岗位上有明确调用点。总导演使用调度和卷规划，Astra 使用卷规划和连续性，其余岗位各一项。Carbon、Opus、Sonnet 读者和编辑无需文件读取权限，其唯一技能由打包脚本内嵌。正文主笔直接使用内嵌技能；为这些无文件读取权限的岗位使用 `/` 插入动态技能时，宿主可能拦截读文件。长程规则参考 [FeelFish 技能指南](https://www.feelfish.com/zh/docs/build-skills-for-novel)，会话深度参考 [Google 思考档位](https://aistudio.google.com/docs/thinking)、[Anthropic Opus](https://platform.claude.com/docs/en/models/opus-5-5/migration-guide)、[Anthropic Sonnet](https://platform.claude.com/docs/en/models/sonnet-4-6/overview) 和 [OpenAI GPT-6.2](https://developers.openai.com/api/docs/guides/latest-model)。
+9 个技能都在岗位上有明确调用点。总导演使用调度和卷规划，Astra 使用卷规划和连续性，其余岗位各一项。Carbon、Opus、Sonnet 读者和编辑无需文件读取权限，其唯一技能由打包脚本内嵌。正文主笔直接使用内嵌技能；为这些无文件读取权限的岗位使用 `/` 插入动态技能时，宿主可能拦截读文件。长程规则参考 [FeelFish 技能指南](https://www.feelfish.com/zh/docs/build-skills-for-novel)，会话深度参考 [Google 思考档位](https://aistudio.google.com/docs/thinking)、[Anthropic Opus](https://platform.claude.com/docs/en/models/opus-5-5/migration-guide)、[Anthropic Sonnet](https://platform.claude.com/docs/en/models/sonnet-5-5/migration-guide) 和 [OpenAI GPT-6.2](https://developers.openai.com/api/docs/guides/latest-model)。
 
 ## 从卷纲到下一章
 

@@ -53,7 +53,7 @@ test('Pro package has exact routing, embedded writer rules and a runnable MCP ov
   assert.deepEqual(bindings.get('novelos-pro-director').skills, ['pro-directing', 'pro-series-planning']);
   assert.deepEqual(bindings.get('novelos-pro-dramaturg').skills, ['pro-scene']);
   assert.equal(bindings.has('novelos-pro-operator'), false);
-  assert.match(read('MARKETPLACE.md'), /本机命令直接运行/);
+  assert.match(read('MARKETPLACE.md'), /MIT 开源/);
   const active = JSON.parse(read('.feelfish/solution.json'));
   const solution = JSON.parse(read('.feelfish/solutions/feelfish-custom.json'));
   assert.equal(solution.primaryAgentId, 'novelos-pro-director');
@@ -65,10 +65,10 @@ test('Pro package has exact routing, embedded writer rules and a runnable MCP ov
     arbiter: 'feelfish/gpt-6.2-astra',
     opus: 'feelfish/claude-opus-5-5',
     gemini: 'feelfish/gemini-4-carbon',
-    dramaturg: 'feelfish/claude-sonnet-4-6',
-    reader: 'feelfish/claude-sonnet-4-6',
-    editor: 'feelfish/claude-sonnet-4-6',
-    curator: 'feelfish/gemini-4-argon',
+    dramaturg: 'feelfish/claude-sonnet-5-5',
+    reader: 'feelfish/claude-sonnet-5-5',
+    editor: 'feelfish/claude-sonnet-5-5',
+    curator: 'feelfish/gemini-4-hydrogen',
   })) {
     const id = 'novelos-pro-' + role;
     assert.equal(active.agentModels[id].modelName, expected);
@@ -121,7 +121,7 @@ test('Pro package has exact routing, embedded writer rules and a runnable MCP ov
   assert.equal(run.status, 0, run.stderr);
   const [invalid, init, list, resp, bad, routed, impact, prepared, work, positioning] = run.stdout.trim().split('\n').map(JSON.parse);
   assert.equal(invalid.error.code, -32600);
-  assert.equal(init.result.serverInfo.version, '1.13.0');
+  assert.equal(init.result.serverInfo.version, '1.14.0');
   assert.equal(list.result.tools.length, 11);
   assert.ok([...bindings.values()].every(({ tools }) => tools.every((tool) => !tool.startsWith('novelos_pro_'))));
   assert.ok(list.result.tools.some((tool) => tool.name === 'novelos_pro_review_impact'));

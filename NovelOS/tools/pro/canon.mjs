@@ -6,6 +6,7 @@ import { checkPacket, checkDelivery, applyEdit } from './workflow.mjs';
 import { matchesRuntimeModel } from './runtime-audit.mjs';
 import { openReviewKeys, validateQualityReview } from './quality-review.mjs';
 import { prepareCastActions } from './story-prep.mjs';
+import { analyzeChapterLength } from '../eval/chapter-length.mjs';
 
 const digest = (s) => crypto.createHash('sha256').update(s, 'utf8').digest('hex');
 const json = (value) => JSON.stringify(value, null, 2) + '\n';
@@ -221,13 +222,19 @@ export function readChapterContext(root, bookId, keys = [], activeThreads = []) 
 }
 
 function compileHandoff(base, input) {
-  const { chapter, parentVersion, brief, factKeys, dueDecisions, requiresReading } = input;
+  const { chapter, parentVersion, brief, factKeys, dueDecisions, requiresReading, lengthTarget } = input;
   need(base.bookId === input.bookId && chapter === base.chapter + 1 && parentVersion === base.version, 'Stale chapter handoff');
   need(brief && typeof brief === 'object' && !Array.isArray(brief)
     && !['previousTail', 'hardFacts', 'duePayoffs', 'castActions'].some((key) => Object.hasOwn(brief, key)),
   'Handoff brief cannot supply Canon prose, the previous tail or unbound cast actions');
   need(validFactKeys(factKeys, 10) && new Set(factKeys).size === factKeys.length, 'Invalid handoff fact keys');
   need(requiresReading === undefined || typeof requiresReading === 'boolean', 'Invalid independent reading requirement');
+  if (lengthTarget !== undefined) {
+    need(lengthTarget && typeof lengthTarget === 'object' && !Array.isArray(lengthTarget)
+      && Object.keys(lengthTarget).length === 3 && ['han', 'visible'].includes(lengthTarget.metric)
+      && Number.isSafeInteger(lengthTarget.min) && Number.isSafeInteger(lengthTarget.max)
+      && lengthTarget.min > 0 && lengthTarget.min <= lengthTarget.max, 'Invalid author chapter length target');
+  }
   const keys = [...factKeys].sort();
   need(keys.every((key) => Object.hasOwn(base.facts, key)), 'Handoff fact missing from approved baseline');
   const castActions = prepareCastActions(input, keys);
@@ -251,7 +258,8 @@ function compileHandoff(base, input) {
   need(packetResult.decision === 'PACKET_READY', 'Compiled packet failed: ' + packetResult.errors?.join(', '));
   const evidence = Object.fromEntries(keys.map((key) => [key, base.facts[key]]));
   const handoff = { bookId: base.bookId, chapter, parentVersion, brief: normalizedBrief, factKeys: keys, dueDecisions: decisions,
-    ...(requiresReading !== undefined && { requiresReading }), ...(castActions && { sceneMode: 'ENSEMBLE', castActions }) };
+    ...(requiresReading !== undefined && { requiresReading }), ...(castActions && { sceneMode: 'ENSEMBLE', castActions }),
+    ...(lengthTarget !== undefined && { lengthTarget: { metric: lengthTarget.metric, min: lengthTarget.min, max: lengthTarget.max } }) };
   const handoffSha256 = digest(json({ handoff, packetSha256: packetResult.packetSha256, evidence }));
   return { handoff, handoffSha256, packet: packetResult.packet, packetSha256: packetResult.packetSha256, evidence };
 }
@@ -392,6 +400,9 @@ function inspect(root, candidate, base) {
     }
   }
   const changesSha256 = digest(json(changes));
+  const lengthTarget = prepared?.handoff.lengthTarget;
+  const chapterLength = lengthTarget && analyzeChapterLength(final, { ...lengthTarget, version: 1, approved: true,
+    enforcement: 'review' });
   const manualDeliveryReviewRequired = delivery.decision === 'REVIEW_WITHOUT_STOP_RECEIPT' || audit?.receiptSha256 === null;
   const binding = prepared && { handoffSha256: prepared.handoffSha256,
     receiptSha256: manualDeliveryReviewRequired ? null : delivery.receiptSha256 };
@@ -404,7 +415,7 @@ function inspect(root, candidate, base) {
     ...(dependencies && { dependencies, evidenceSha256 }),
     ...(binding && { ...binding, dueDecisions: prepared.handoff.dueDecisions }),
     deliveryStatus: manualDeliveryReviewRequired ? 'REVIEW_WITHOUT_STOP_RECEIPT' : delivery.decision,
-    manualDeliveryReviewRequired, facts, editSource,
+    manualDeliveryReviewRequired, facts, editSource, ...(chapterLength && { chapterLength }),
     ...parentReview };
 }
 
@@ -591,6 +602,8 @@ export function approveCanon(root, { bookId, runId, candidateSha256, authorRef, 
   need(checked.auditMatches, 'Matching continuity audit is required');
   need(checked.qualityStatus === 'QUALITY_REVIEW_PRESENT', 'Candidate quality review is missing or blocked: ' + checked.qualityStatus);
   need(!checked.quality.authorNotes.length || authorNotesReviewed === true, 'Author must explicitly review the open quality notes');
+  need(checked.chapterLength?.decision !== 'REVIEW_REQUIRED' || authorNotesReviewed === true,
+    'Author must explicitly review the off-target chapter length');
   need(!checked.manualDeliveryReviewRequired || manualDeliveryReviewed === true, 'Author must confirm manual completeness review');
   const tip = runDecision(book, runId);
   if (tip?.kind === 'CLAIM') {
@@ -612,6 +625,7 @@ export function approveCanon(root, { bookId, runId, candidateSha256, authorRef, 
     ...(checked.dependencies && { dependencies: checked.dependencies, evidenceSha256: checked.evidenceSha256 }),
     ...(checked.handoffSha256 && { handoffSha256: checked.handoffSha256, receiptSha256: checked.receiptSha256,
       dueDecisions: checked.dueDecisions, deliveryStatus: checked.deliveryStatus }),
+    ...(checked.chapterLength && { chapterLength: checked.chapterLength }),
     approval: { authorRef, manualDeliveryReviewed, authorNotesReviewed, approvedAt: new Date().toISOString() },
     final: candidate.final, facts: checked.facts };
   const version = digest(json(body));

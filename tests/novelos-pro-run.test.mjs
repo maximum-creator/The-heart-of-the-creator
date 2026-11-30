@@ -37,7 +37,7 @@ test('packaged run resumes the same chapter, locks two reworks and requires the 
   };
   const { bookId, runId, raw, changes } = example;
   const base = { bookId, runId, plan: { chapter: 1, parentVersion: 'GENESIS', requiredFactKeys: [], risks: [] },
-    brief: handoff.brief, dueDecisions: [] };
+    brief: handoff.brief, dueDecisions: [], lengthTarget: { metric: 'han', min: 1000, max: 2000 } };
   const decision = call('prepare', { ...base, brief: undefined });
   assert.equal(decision.decision, 'BRIEF_REQUIRED');
   const gated = { ...base, runId: 'gated', plan: { ...base.plan, risks: ['creative_difficulty'] } };
@@ -49,8 +49,11 @@ test('packaged run resumes the same chapter, locks two reworks and requires the 
   assert.equal(call('prepare', { ...gated, preDraftRefs: preDraftRefs(hold.planSha256) }).decision, 'READY_TO_WRITE');
   const prepared = call('prepare', base);
   assert.equal(prepared.decision, 'READY_TO_WRITE');
+  assert.deepEqual(prepared.lengthTarget, base.lengthTarget);
   assert.deepEqual(call('prepare', base), { ...prepared, reused: true });
   fails('prepare', { ...base, brief: { ...base.brief, readerPromise: '离线测试的不同章务' } }, /different chapter inputs/);
+  fails('prepare', { ...base, lengthTarget: { ...base.lengthTarget, min: 900 } }, /different chapter inputs/);
+  fails('prepare', { ...base, runId: 'invalid-length', lengthTarget: { metric: 'han', min: 2, max: 1 } }, /Invalid author chapter length/);
   const run = { bookId, runId, runSha256: prepared.runSha256 };
   fails('capture', { ...run, runSha256: '0'.repeat(64), raw }, /receipt does not match/);
   fails('draft', { ...run, changes }, /Capture the exact original/);
@@ -67,6 +70,8 @@ test('packaged run resumes the same chapter, locks two reworks and requires the 
   const draftInput = { ...run, rawSha256: captured.rawSha256, changes };
   const draft = call('draft', draftInput);
   assert.equal(draft.decision, 'REVIEW_REQUIRED');
+  assert.equal(draft.proof.chapterLength.decision, 'REVIEW_REQUIRED');
+  assert.equal(draft.proof.chapterLength.draftSha256, draft.proof.finalSha256);
   assert.deepEqual(call('draft', draftInput), draft);
   assert.deepEqual(call('status', run).draftHashes, [draft.draftSha256]);
   fails('audit', { ...run, report: { ...exampleReview, draftSha256: 'a'.repeat(64) } }, /was not prepared/);
@@ -95,6 +100,7 @@ test('packaged run resumes the same chapter, locks two reworks and requires the 
     ...(priorBlockers && { priorBlockers }),
   });
   const first = edit(original.candidateSha256, '伙计看见了', '伙计也看见了');
+  assert.equal(first.proof.chapterLength.counts.han, draft.proof.chapterLength.counts.han + 1);
   const failed = review(first, roundReport(first, '伙计也看见了', 'BLOCK'));
   assert.equal(failed.decision, 'QUALITY_BLOCKED');
   const second = edit(failed.candidateSha256, '伙计也看见了', '伙计在旁看见了');
@@ -112,9 +118,11 @@ test('packaged run resumes the same chapter, locks two reworks and requires the 
   assert.throws(() => select(failed.candidateSha256, revised.eventSha256), /unblocked version/);
   const previous = select(original.candidateSha256, revised.eventSha256);
   const current = select(revised.candidateSha256, previous.selectionSha256);
-  const approve = (candidateSha256, selectionSha256) => approveCanon(vault, {
+  const approve = (candidateSha256, selectionSha256, authorNotesReviewed = true) => approveCanon(vault, {
     ...run, candidateSha256, selectionSha256, authorRef: 'offline-authorship-fixture', manualDeliveryReviewed: true,
+    authorNotesReviewed,
   });
+  assert.throws(() => approve(revised.candidateSha256, current.selectionSha256, false), /off-target chapter length/);
   assert.throws(() => approve(original.candidateSha256, previous.selectionSha256), /selection is stale/);
   assert.equal(approve(revised.candidateSha256, current.selectionSha256).decision, 'CANON_APPROVED');
   assert.equal(approve(revised.candidateSha256, current.selectionSha256).decision, 'ALREADY_APPROVED');
@@ -122,6 +130,7 @@ test('packaged run resumes the same chapter, locks two reworks and requires the 
   fails('draft', draftInput, /Stale run baseline/);
   assert.equal(call('status', run).decision, 'RUN_BASELINE_CLOSED');
   const canon = readCanon(vault, bookId);
+  assert.equal(canon.chapterLength.draftSha256, saved.finalSha256);
   const next = call('prepare', { ...base, runId: 'next-chapter', brief: undefined,
     plan: { ...base.plan, chapter: 2, parentVersion: canon.version, requiredFactKeys: [changes[0].key] } });
   assert.equal(next.plan.context.facts[changes[0].key].sourceDraftSha256, saved.finalSha256);

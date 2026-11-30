@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "edition": "NovelOS Pro",
-  "version": "1.13.0",
+  "version": "1.14.0",
   "roles": {
     "novelos-pro-director": {
       "name": "总导演",
@@ -23,7 +23,7 @@
       "name": "场景架构师",
       "model": {
         "modelId": "feelfish",
-        "modelName": "feelfish/claude-sonnet-4-6",
+        "modelName": "feelfish/claude-sonnet-5-5",
         "enableThinkingMode": true,
         "reasoningEffort": "medium"
       },
@@ -56,7 +56,7 @@
       "name": "独立读者",
       "model": {
         "modelId": "feelfish",
-        "modelName": "feelfish/claude-sonnet-4-6",
+        "modelName": "feelfish/claude-sonnet-5-5",
         "enableThinkingMode": true,
         "reasoningEffort": "medium"
       },
@@ -67,7 +67,7 @@
       "name": "局部编辑",
       "model": {
         "modelId": "feelfish",
-        "modelName": "feelfish/claude-sonnet-4-6",
+        "modelName": "feelfish/claude-sonnet-5-5",
         "enableThinkingMode": true,
         "reasoningEffort": "low"
       },
@@ -94,7 +94,7 @@
       "name": "书稿与状态管理员",
       "model": {
         "modelId": "feelfish",
-        "modelName": "feelfish/gemini-4-argon",
+        "modelName": "feelfish/gemini-4-hydrogen",
         "enableThinkingMode": true,
         "reasoningEffort": "low"
       },

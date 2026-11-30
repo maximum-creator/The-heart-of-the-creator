@@ -1,8 +1,8 @@
 {
   "scope": "OFFLINE_FIXTURE",
   "evidenceRef": "synthetic fixture only",
-  "requestModel": "feelfish/claude-sonnet-4-6",
-  "actualModel": "feelfish/claude-sonnet-4-6",
+  "requestModel": "feelfish/claude-sonnet-5-5",
+  "actualModel": "feelfish/claude-sonnet-5-5",
   "effort": "medium",
   "maxOutputTokens": 4096,
   "sentSamplingParameters": [],

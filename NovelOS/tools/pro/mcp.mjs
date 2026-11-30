@@ -20,6 +20,8 @@ const tools = [
     bookId: str, chapter: { type: 'integer', minimum: 1 }, parentVersion: str, brief: object,
     factKeys: { type: 'array', maxItems: 10, items: str }, dueDecisions: { type: 'array', items: object }, requiresReading: { type: 'boolean' },
     sceneMode: { enum: ['SINGLE_FOCUS', 'ENSEMBLE'] }, castActions: { type: 'array', minItems: 2, maxItems: 5, items: object },
+    lengthTarget: props({ metric: { enum: ['han', 'visible'] }, min: { type: 'integer', minimum: 1 },
+      max: { type: 'integer', minimum: 1 } }, ['metric', 'min', 'max']),
   }, ['bookId', 'chapter', 'parentVersion', 'brief', 'factKeys', 'dueDecisions']),
     (args) => prepareChapter(process.env.NOVELOS_PRO_VAULT, args)],
   ['novelos_pro_review_impact', 'Preview the impact of a proposed old-chapter change on approved chapters and staged candidates.', props({
@@ -81,7 +83,7 @@ async function serve() {
     const { id, method, params } = request;
     if (method === 'initialize') {
       send({ id, result: { protocolVersion: ['2024-11-05', '2025-03-26', '2025-06-18', '2025-11-25'].includes(params?.protocolVersion) ? params.protocolVersion : '2024-11-05',
-        serverInfo: { name: 'novelos-pro', version: '1.13.0' }, capabilities: { tools: {} } } });
+        serverInfo: { name: 'novelos-pro', version: '1.14.0' }, capabilities: { tools: {} } } });
     } else if (method === 'ping') send({ id, result: {} });
     else if (method === 'tools/list') send({ id, result: { tools: listTools() } });
     else if (method === 'tools/call') {

@@ -33,13 +33,13 @@ function writerTask(record, reused) {
   const { plan, prepared } = record.payload;
   return { decision: 'READY_TO_WRITE', bookId: record.bookId, runId: record.runId, runSha256: record.sha256,
     reused, dispatch: plan.dispatch, packet: prepared.packet, packetSha256: prepared.packetSha256,
-    handoffSha256: prepared.handoffSha256 };
+    handoffSha256: prepared.handoffSha256, ...(prepared.handoff.lengthTarget && { lengthTarget: prepared.handoff.lengthTarget }) };
 }
 
 export function prepareRun(root, input) {
-  const { bookId, plan: chapterPlan, brief, dueDecisions, castActions, preDraftRefs } = input;
+  const { bookId, plan: chapterPlan, brief, dueDecisions, castActions, preDraftRefs, lengthTarget } = input;
   need(chapterPlan && typeof chapterPlan === 'object' && !Array.isArray(chapterPlan), 'Supply the chapter plan arguments');
-  const requestSha256 = digest({ bookId, chapterPlan, brief, dueDecisions, castActions, preDraftRefs });
+  const requestSha256 = digest({ bookId, chapterPlan, brief, dueDecisions, castActions, preDraftRefs, lengthTarget });
   const existing = workflowRecord(root, input, 'prepare');
   if (existing) {
     need(existing.payload.requestSha256 === requestSha256, 'Run is already bound to different chapter inputs');
@@ -57,7 +57,7 @@ export function prepareRun(root, input) {
   if (!brief) return { decision: 'BRIEF_REQUIRED', planSha256, plan: planned };
   const prepared = prepareChapter(root, { bookId, chapter: planned.chapter, parentVersion: planned.parentVersion,
     brief, factKeys: chapterPlan.requiredFactKeys, dueDecisions, requiresReading: planned.requiresReading,
-    sceneMode: chapterPlan.sceneMode, castActions });
+    sceneMode: chapterPlan.sceneMode, castActions, lengthTarget });
   const record = workflowRecord(root, input, 'prepare', { requestSha256, plan: planned, prepared, preDraftRefs });
   need(sameBaseline(root, prepared.handoff), 'Canon advanced while preparing this run');
   return writerTask(record, false);
@@ -146,7 +146,8 @@ export function reviewDraft(root, input) {
   const saved = saveReworkVersion(root, reviewed);
   return { decision: quality.decision === 'QUALITY_BLOCKED' ? 'QUALITY_BLOCKED' : 'AUTHOR_REVIEW_REQUIRED',
     draftSha256, candidateSha256: saved.candidateSha256, qualitySha256: quality.qualitySha256,
-    eventSha256: saved.eventSha256, manualDeliveryReviewRequired: proof.manualDeliveryReviewRequired };
+    eventSha256: saved.eventSha256, manualDeliveryReviewRequired: proof.manualDeliveryReviewRequired,
+    ...(proof.chapterLength && { chapterLength: proof.chapterLength }) };
 }
 
 export function runStatus(root, { bookId, runId }) {
