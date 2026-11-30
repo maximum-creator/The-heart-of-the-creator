@@ -54,6 +54,7 @@ test('Pro package has exact routing, embedded writer rules and a runnable MCP ov
   assert.deepEqual(bindings.get('novelos-pro-dramaturg').skills, ['pro-scene']);
   assert.equal(bindings.has('novelos-pro-operator'), false);
   assert.match(read('MARKETPLACE.md'), /MIT 开源/);
+  assert.match(read('AGENTS.md'), /mcp\.mjs doctor/);
   const active = JSON.parse(read('.feelfish/solution.json'));
   const solution = JSON.parse(read('.feelfish/solutions/feelfish-custom.json'));
   assert.equal(solution.primaryAgentId, 'novelos-pro-director');
@@ -154,6 +155,23 @@ test('Pro package has exact routing, embedded writer rules and a runnable MCP ov
   const listed = local(['list']);
   assert.equal(listed.status, 0, listed.stderr);
   assert.deepEqual(JSON.parse(listed.stdout), list.result);
+  const doctor = local(['doctor'], undefined, { ...process.env, NOVELOS_PRO_VAULT: path.join(temp, 'missing-vault') });
+  assert.equal(doctor.status, 0, doctor.stderr);
+  assert.deepEqual(JSON.parse(doctor.stdout), { decision: 'OFFLINE_READY', version: manifest.version,
+    roles: 10, mcpTools: 11, example: 'READY_TO_WRITE', scope: 'OFFLINE_FIXTURE' });
+  const configPath = path.join(root, '.feelfish/solution.json');
+  const originalConfig = read('.feelfish/solution.json');
+  const brokenConfig = structuredClone(active);
+  brokenConfig.agentModels['novelos-pro-gemini'].modelName = 'feelfish/gemini-4-neon';
+  try {
+    fs.writeFileSync(configPath, JSON.stringify(brokenConfig));
+    const broken = local(['doctor']);
+    assert.equal(broken.status, 1);
+    assert.equal(broken.stdout, '');
+    assert.match(broken.stderr, /Inconsistent Pro package/);
+  } finally {
+    fs.writeFileSync(configPath, originalConfig);
+  }
   const call = (name, input) => local(['call', name, '-'], JSON.stringify(input));
   for (const [request, response] of [[rpc[2], resp], [rpc[4], routed], [rpc[5], impact], [rpc[6], prepared],
     [rpc[7], work], [rpc[8], positioning]]) {

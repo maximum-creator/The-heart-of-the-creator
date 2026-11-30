@@ -1,11 +1,15 @@
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import readline from 'node:readline';
+import { isDeepStrictEqual } from 'node:util';
 import { checkPacket, lockIssue, applyEdit } from './workflow.mjs';
 import { chapterPlanSchema, planChapter } from './dispatch.mjs';
 import { prepareChapter, readReworkHistory, reviewChapterImpact, verifyChapterDelivery } from './canon.mjs';
 import { evaluateWorkReadiness } from './work-readiness.mjs';
 import { planAuthorRework, checkAuthorRework } from './rework.mjs';
 
+const version = '1.16.1';
 const str = { type: 'string' };
 const object = { type: 'object' };
 const props = (properties, required) => ({ type: 'object', properties, required, additionalProperties: false });
@@ -52,11 +56,35 @@ const findTool = (name) => tools.find(([toolName]) => toolName === name);
 const print = (value) => process.stdout.write(JSON.stringify(value) + '\n');
 const send = (message) => print({ jsonrpc: '2.0', ...message });
 
+function checkInstallation() {
+  const read = (file) => JSON.parse(fs.readFileSync(new URL('../../../' + file, import.meta.url), 'utf8'));
+  const project = read('feelfish.json');
+  const routes = read('model-routes.json');
+  const config = read('.feelfish/solution.json');
+  if (project.projectType !== 'novel' || config.currentSolutionId !== 'feelfish-custom' || routes.version !== version
+    || Object.keys(config.agentModels).length !== Object.keys(routes.roles).length
+    || Object.entries(routes.roles).some(([id, route]) => !isDeepStrictEqual(config.agentModels[id], route.model))) {
+    throw new Error('Inconsistent Pro package. Build or extract a fresh FeelFish project.');
+  }
+  const handoff = read('chapter-handoff.example.json');
+  // The quick check must remain independent of any real project or configured vault.
+  const vault = fs.mkdtempSync(path.join(os.tmpdir(), 'novelos-pro-check-'));
+  try {
+    const prepared = prepareChapter(vault, handoff);
+    if (prepared.decision !== 'READY_TO_WRITE') throw new Error('Example handoff failed: ' + prepared.decision);
+    return { decision: 'OFFLINE_READY', version, roles: Object.keys(routes.roles).length, mcpTools: tools.length,
+      example: prepared.decision, scope: 'OFFLINE_FIXTURE' };
+  } finally {
+    fs.rmdirSync(vault);
+  }
+}
+
 function runLocal(args) {
   const [command, name, input] = args;
   if (command === 'list' && args.length === 1) return print({ tools: listTools() });
+  if (command === 'doctor' && args.length === 1) return print(checkInstallation());
   if (command !== 'call' || args.length !== 3) {
-    throw new Error('Usage: node mcp.mjs list | call <tool-name> <input.json|->');
+    throw new Error('Usage: node mcp.mjs doctor | list | call <tool-name> <input.json|->');
   }
   const action = findTool(name);
   if (!action) throw new Error('Unknown NovelOS Pro tool: ' + name);
@@ -83,7 +111,7 @@ async function serve() {
     const { id, method, params } = request;
     if (method === 'initialize') {
       send({ id, result: { protocolVersion: ['2024-11-05', '2025-03-26', '2025-06-18', '2025-11-25'].includes(params?.protocolVersion) ? params.protocolVersion : '2024-11-05',
-        serverInfo: { name: 'novelos-pro', version: '1.16.0' }, capabilities: { tools: {} } } });
+        serverInfo: { name: 'novelos-pro', version }, capabilities: { tools: {} } } });
     } else if (method === 'ping') send({ id, result: {} });
     else if (method === 'tools/list') send({ id, result: { tools: listTools() } });
     else if (method === 'tools/call') {

@@ -1,6 +1,8 @@
-# NovelOS Pro 1.16.0 · 长篇连载与剧本方案
+# NovelOS Pro 1.16.1 · 长篇连载与剧本方案
 
 独立于 NovelOS 标准版的 FeelFish 方案。Carbon 默认执笔，作者可选 Opus 5.5。每次准备锁定一位主笔。Sonnet 承担导演、架构、审读、局修和审计，Neon 处理复杂状态提取和卷级冲突。全部模型走 FeelFish 积分，作者在本机批准正式设定。
+
+第一次使用可以把仓库或解压后的安装包交给桌面 Agent，请它按 [安装与首次检查](AGENTS.md) 操作。
 
 ## 导入 FeelFish
 
@@ -18,7 +20,7 @@ FeelFish 导入文件给出目标模型和默认思考档。安装后需用脱�
 
 ## 本机直接检查
 
-在生成的包根目录运行命令。把 `NOVELOS_PRO_VAULT` 指向已有私有 Canon 目录，本地演练可使用一个空目录。
+在生成的包根目录运行 `node NovelOS/tools/pro/mcp.mjs doctor`，确认包内路由和离线示例可用。执行真实章务时，把 `NOVELOS_PRO_VAULT` 指向项目外的私有 Canon 目录。
 
 ```powershell
 $env:NOVELOS_PRO_VAULT = 'D:/NovelOS/private-canon'

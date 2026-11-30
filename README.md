@@ -6,7 +6,9 @@
 
 The Heart of the Creator — an open-source, multi-agent Chinese novel-writing system for FeelFish.
 
-[安装与复用](docs/INSTALL.md) · [市场版](marketplace/feelfish/README.md) · [上架与客服交付](docs/MARKETPLACE-HANDOFF.md) · [模型配置](NovelOS/00-control/model-routing.md) · [贡献指南](CONTRIBUTING.md) · [MIT 许可](LICENSE)
+[让 Agent 安装 Pro](pro/AGENTS.md) · [安装与复用](docs/INSTALL.md) · [市场版](marketplace/feelfish/README.md) · [上架与客服交付](docs/MARKETPLACE-HANDOFF.md) · [模型配置](NovelOS/00-control/model-routing.md) · [贡献指南](CONTRIBUTING.md) · [MIT 许可](LICENSE)
+
+把本仓库交给 Codex 或 Claude Code，然后说 **「按 `pro/AGENTS.md` 帮我装好 NovelOS Pro，先离线检查，再导入 FeelFish。」** 初次检查无需积分。
 
 面向 FeelFish 的中文商业网文多智能体创作系统。它不是把 Agent、Skills 和 MCP 全部常驻，而是由主智能体按任务组建最小团队：市场、故事、人物、章节、正文、硬逻辑、叙事编辑、状态、研究与工具彼此分工，共享文件状态。
 
@@ -100,6 +102,6 @@ MIT License。你可以使用、修改和分发，但模型服务、FeelFish 及
 
 ## NovelOS Pro
 
-[NovelOS Pro 1.16.0](pro/README.md) 是独立的本地长篇连载与剧本方案。提供 Carbon 与 Opus 主笔选择、群像章包、逐轮返工和作者终审。
+[NovelOS Pro 1.16.1](pro/README.md) 是独立的本地长篇连载与剧本方案。提供 Carbon 与 Opus 主笔选择、群像章包、逐轮返工和作者终审。
 
 用 `node scripts/build-novelos-pro.mjs <尚不存在的本地目录>` 生成可导入 FeelFish 的独立项目。

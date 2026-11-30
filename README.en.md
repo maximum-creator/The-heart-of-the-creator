@@ -4,7 +4,7 @@
 
 **An open-source writing team for FeelFish: 11 agents and 16 specialized skills working together from story development to chapter review.**
 
-[Installation and reuse (Chinese)](docs/INSTALL.md) · [Marketplace edition (Chinese)](marketplace/feelfish/README.md) · [Marketplace handoff (Chinese)](docs/MARKETPLACE-HANDOFF.md) · [Model routing (Chinese)](NovelOS/00-control/model-routing.md) · [Contributing](CONTRIBUTING.md) · [MIT License](LICENSE)
+[Agent quick start for Pro (Chinese)](pro/AGENTS.md) · [Installation and reuse (Chinese)](docs/INSTALL.md) · [Marketplace edition (Chinese)](marketplace/feelfish/README.md) · [Marketplace handoff (Chinese)](docs/MARKETPLACE-HANDOFF.md) · [Model routing (Chinese)](NovelOS/00-control/model-routing.md) · [Contributing](CONTRIBUTING.md) · [MIT License](LICENSE)
 
 NovelOS is a multi-agent system for Chinese long-form web fiction in FeelFish. Instead of keeping every agent, skill, and MCP tool active, a director assembles the smallest team needed for the task. Market research, story design, characters, chapter planning, prose, continuity, editing, state management, research, and tools have separate responsibilities and share file-based state.
 
@@ -116,4 +116,4 @@ See [Contributing](CONTRIBUTING.md), the [changelog](CHANGELOG.md), and the [min
 
 ## NovelOS Pro
 
-[NovelOS Pro 1.16.0](pro/README.md) is a separate local FeelFish setup for serial fiction and scripts. It supports a choice of Carbon or Opus as lead writer, optional ensemble scene briefs, multi-round rework, and author-selected approvals.
+[NovelOS Pro 1.16.1](pro/README.md) is a separate local FeelFish setup for serial fiction and scripts. It supports a choice of Carbon or Opus as lead writer, optional ensemble scene briefs, multi-round rework, and author-selected approvals.
