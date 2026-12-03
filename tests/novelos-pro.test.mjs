@@ -216,3 +216,24 @@ test('Pro package has exact routing, embedded writer rules and a runnable MCP ov
     'packaged CLI fixture', '--selection=' + chosen.selectionSha256, '--manual-delivery-reviewed');
   assert.equal(JSON.parse(approved.stdout).decision, 'CANON_APPROVED');
 });
+
+test('market package supports native draft dispatch and saving without local receipts or custom tools', (t) => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'novelos-pro-market-'));
+  t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  const root = buildPro(path.join(temp, 'project'), 'CARBON', { market: true });
+  const ff = path.join(root, '.feelfish');
+  const read = (file) => fs.readFileSync(path.join(ff, file), 'utf8');
+  const routes = JSON.parse(fs.readFileSync(path.join(root, 'model-routes.json'), 'utf8'));
+  const bindings = loadProBindings(ff, routes.roles, { market: true, useMarketSources: false });
+  assert.deepEqual(bindings.get('novelos-pro-director').tools,
+    ['call_sub_agent', 'list_project_files', 'read_file_content', 'write_file_content']);
+  assert.deepEqual([...bindings].filter(([, { tools }]) => tools.includes('write_file_content')).map(([id]) => id),
+    ['novelos-pro-director']);
+  assert.match(read('agents/novelos-pro-director.md'), /派唯一正文岗 novelos-pro-gemini 一次/);
+  assert.match(read('skills/pro-directing/SKILL.md'), /先查当前对话，避免重复派写/);
+  for (const { agent, definitions } of bindings.values()) {
+    assert.doesNotMatch([agent, ...definitions].join('\n'), /novelos_pro_|DISPATCH_GRANTED|DIRECT_CHECK_REQUIRED|run\.mjs/);
+  }
+  assert.equal(fs.existsSync(path.join(root, 'NovelOS')), false);
+  assert.equal(fs.existsSync(path.join(root, 'mcp-config.template.json')), false);
+});
