@@ -226,13 +226,18 @@ test('market package supports native draft dispatch and saving without local rec
   const routes = JSON.parse(fs.readFileSync(path.join(root, 'model-routes.json'), 'utf8'));
   const bindings = loadProBindings(ff, routes.roles, { market: true, useMarketSources: false });
   assert.deepEqual(bindings.get('novelos-pro-director').tools,
-    ['call_sub_agent', 'list_project_files', 'read_file_content', 'write_file_content']);
+    ['call_sub_agent', 'list_project_files', 'read_file_content', 'create_file_or_folder', 'write_file_content']);
   assert.deepEqual([...bindings].filter(([, { tools }]) => tools.includes('write_file_content')).map(([id]) => id),
     ['novelos-pro-director']);
-  assert.match(read('agents/novelos-pro-director.md'), /派唯一正文岗 novelos-pro-gemini 一次/);
-  assert.match(read('skills/pro-directing/SKILL.md'), /先查当前对话，避免重复派写/);
-  for (const { agent, definitions } of bindings.values()) {
-    assert.doesNotMatch([agent, ...definitions].join('\n'), /novelos_pro_|DISPATCH_GRANTED|DIRECT_CHECK_REQUIRED|run\.mjs/);
+  assert.match(read('agents/novelos-pro-director.md'), /只派 novelos-pro-gemini 一次/);
+  assert.match(read('agents/novelos-pro-director.md'), /总导演不得代写/);
+  assert.match(read('skills/pro-directing/SKILL.md'), /派单必须附上相应摘录或已确认事实/);
+  for (const [id, { agent, definitions, tools }] of bindings) {
+    assert.doesNotMatch([agent, ...definitions].join('\n'), /novelos_pro_|DISPATCH_GRANTED|DIRECT_CHECK_REQUIRED|run\.mjs|rework-save|templates\/acceptance/);
+    if (id !== 'novelos-pro-director') {
+      assert.deepEqual(tools, []);
+      assert.ok(agent.trimEnd().endsWith(definitions[0]));
+    }
   }
   assert.equal(fs.existsSync(path.join(root, 'NovelOS')), false);
   assert.equal(fs.existsSync(path.join(root, 'mcp-config.template.json')), false);

@@ -9,8 +9,8 @@ const pro = path.join(root, 'pro');
 const manifest = JSON.parse(fs.readFileSync(path.join(pro, 'model-routes.json'), 'utf8'));
 const json = (file, value) => fs.writeFileSync(file, JSON.stringify(value, null, 2) + '\n', { flag: 'wx' });
 const director = 'novelos-pro-director';
-const marketAgents = new Set([director, 'novelos-pro-dramaturg', 'novelos-pro-continuity', 'novelos-pro-arbiter']);
-const marketSkills = new Set(['pro-directing', 'pro-scene', 'pro-series-planning']);
+const marketAgents = new Set([director, 'novelos-pro-dramaturg', 'novelos-pro-continuity', 'novelos-pro-arbiter', 'novelos-pro-curator']);
+const marketSkills = new Set(['pro-directing', 'pro-scene', 'pro-series-planning', 'pro-canon', 'pro-local-edit']);
 const roleMcp = {
   'novelos-pro-dramaturg': ['novelos_pro_evaluate_work'],
   'novelos-pro-continuity': ['novelos_pro_plan_chapter'],
@@ -33,8 +33,8 @@ export function loadProBindings(source, roles, { market = false, useMarketSource
     if (!tools || !selected?.length || selected.length > 2 || new Set(selected).size !== selected.length
       || tools.includes('all') || selected.some((skill) => !available.has(skill))) throw new Error('Invalid Pro bindings: ' + id);
     const required = market ? [] : (roleMcp[id] ?? []);
-    const nativeWriting = market && id === director ? ['list_project_files', 'write_file_content'] : [];
-    const allowed = ['read_file_content', 'call_sub_agent', ...required, ...nativeWriting];
+    const nativeWriting = market && id === director ? ['list_project_files', 'create_file_or_folder', 'write_file_content'] : [];
+    const allowed = market && id !== director ? [] : ['read_file_content', 'call_sub_agent', ...required, ...nativeWriting];
     if (new Set(tools).size !== tools.length || tools.some((tool) => !allowed.includes(tool))
       || [...required, ...nativeWriting].some((tool) => !tools.includes(tool))) {
       throw new Error('Unexpected Pro tool permissions: ' + id);
@@ -111,7 +111,7 @@ export function buildPro(destination, writerPreset = 'CARBON', { market = false 
     const content = tools.includes('read_file_content') ? agent : agent.trimEnd() + '\n\n' + definitions[0] + '\n';
     fs.writeFileSync(path.join(ff, 'agents', id + '.md'), content, { flag: 'wx' });
   }
-  const solution = { version: 1, name: 'NovelOS Pro ' + project.version + (market ? ' · FeelFish 直用版' : ''), primaryAgentId: director,
+  const solution = { version: 1, name: 'NovelOS Pro ' + project.version + (market ? ' · FeelFish 协作修订' : ''), primaryAgentId: director,
     description: market ? '在 FeelFish 内直接构思、派写单稿、审读和定点返工。可将候选稿保存到作者指定的项目位置。'
       : '卷级策划、单稿创作、独立审计、局部精修和作者批准后的章节交接。',
     agents: routing.map(([id, route]) => ({ id, recommendedModel: route.model })) };
