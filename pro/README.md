@@ -4,7 +4,7 @@
 
 第一次使用可以把仓库或解压后的安装包交给桌面 Agent，请它按 [安装与首次检查](AGENTS.md) 操作。
 
-构建市场版使用 `node scripts/build-novelos-pro.mjs <新目录> --market`。市场版用 FeelFish 内置工具派写和保存候选稿，作者可以直接要求写本章或本集。本机完整版另带可审计的派单、入库和回退能力。[市场版使用说明](https://github.com/maximum-creator/The-heart-of-the-creator/blob/main/pro/market/README.md)
+构建协作版使用 `node scripts/build-novelos-pro.mjs <新目录> --market`。协作版用 FeelFish 内置工具派写和保存候选稿，作者可以直接要求写本章或本集。[协作版 ZIP 与校验值](https://github.com/maximum-creator/The-heart-of-the-creator/releases/tag/novelos-pro-market-v1.18.1) · [市场版使用说明](https://github.com/maximum-creator/The-heart-of-the-creator/blob/main/pro/market/README.md)
 
 ## 导入 FeelFish
 

@@ -1,5 +1,11 @@
 # 更新记录
 
+## NovelOS Pro 1.18.1 · FeelFish 协作修订
+
+- 市场版由总导演读取任务所需资料，把实际片段放入派单。子岗用交接材料开展工作。完整稿只派 Carbon，调用中断或返回不完整时保留已有结果并报告卡点。
+- 在 FeelFish 用现有稿验证了真实派单、独立读者逐字回传、新建候选文件及回读核对。原文和候选文件字节一致。
+- 单独提供市场版下载包，保留既有本机完整版下载入口。[协作修订发布页](https://github.com/maximum-creator/The-heart-of-the-creator/releases/tag/novelos-pro-market-v1.18.1)
+
 ## NovelOS Pro 1.18.1
 
 - 2026-11-30 在 FeelFish 4.3.4 导入核对。Carbon 目录支持 low / medium / high，Neon 另有 xhigh，二者温度范围 0–2、默认 1。项目面板显示 Carbon 中度、状态岗 Neon 轻度、卷级岗 Neon 中度。Opus 目录提供自适应思考开关；Sonnet 路由未列思考档。两条 Claude 路由均未列温度，其目录默认 `max_tokens` 为 128000。四条路由的目录价格等级均为 `veryExpensive`。这些是客户端能力和默认值；`model-routes.json` 的岗位 cap 用于规划，实际发送参数与扣分仍需对应请求回执。日常节省积分依靠工具直调、按需分派和避免整章重复生成。

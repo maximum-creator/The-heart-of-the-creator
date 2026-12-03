@@ -104,6 +104,9 @@ MIT License。你可以使用、修改和分发，但模型服务、FeelFish 及
 
 [NovelOS Pro 1.18.1](pro/README.md) 用于长篇连载与剧本。Carbon 负责整稿，Opus 按需协助处理人物选择。总导演按卷设计派单，作者可按段返工并选定终稿。
 
-下载并完整解压安装包，在 FeelFish 项目中心点击「导入已有 FeelFish 项目文件夹」，选择含 `feelfish.json` 的目录。[1.18.1 安装包与校验值](https://github.com/maximum-creator/The-heart-of-the-creator/releases/tag/novelos-pro-v1.18.1)
+下载并完整解压所需安装包，在 FeelFish 项目中心点击「导入已有 FeelFish 项目文件夹」，选择含 `feelfish.json` 的目录。
+
+- 在 FeelFish 内直接派写、审读和保存候选稿，使用 [FeelFish 协作修订 ZIP 与校验值](https://github.com/maximum-creator/The-heart-of-the-creator/releases/tag/novelos-pro-market-v1.18.1)。
+- 使用本机 MCP、可审计派单、Canon 入库和逐版回退，下载 [本机完整版 ZIP 与校验值](https://github.com/maximum-creator/The-heart-of-the-creator/releases/tag/novelos-pro-v1.18.1)。
 
 让桌面助手代为安装时，可以直接说「按 pro/AGENTS.md 安装 NovelOS Pro 并做离线自检」。从源码构建可运行 `node scripts/build-novelos-pro.mjs <尚不存在的本地目录>`。[助手安装指引](pro/AGENTS.md)

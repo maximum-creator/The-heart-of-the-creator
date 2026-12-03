@@ -118,4 +118,7 @@ See [Contributing](CONTRIBUTING.md), the [changelog](CHANGELOG.md), and the [min
 
 [NovelOS Pro 1.18.1](pro/README.md) is a local FeelFish workflow for serial fiction and scripts. Carbon writes the manuscript and Opus helps with difficult character choices on request. The director dispatches work from the approved story design, and the author chooses the final revision.
 
-Extract the ZIP and import the folder containing `feelfish.json` from the FeelFish project center. The release includes the checksum. A desktop assistant can follow the installation guide and run the offline check. [1.18.1 release](https://github.com/maximum-creator/The-heart-of-the-creator/releases/tag/novelos-pro-v1.18.1) · [Agent installation guide](pro/AGENTS.md)
+Extract the ZIP and import the folder containing `feelfish.json` from the FeelFish project center. Each release includes its checksum.
+
+- The [FeelFish collaboration package](https://github.com/maximum-creator/The-heart-of-the-creator/releases/tag/novelos-pro-market-v1.18.1) uses FeelFish's built-in dispatch and file tools.
+- The [full local package](https://github.com/maximum-creator/The-heart-of-the-creator/releases/tag/novelos-pro-v1.18.1) adds the local MCP service, auditable dispatch, Canon approval and version rollback. A desktop assistant can follow the [installation guide](pro/AGENTS.md) to run the offline check.
